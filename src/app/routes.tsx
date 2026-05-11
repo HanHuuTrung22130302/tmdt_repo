@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter } from 'react-router-dom'; // Đảm bảo sử dụng đúng thư viện
 import { RootLayout } from './components/layout/RootLayout';
 import HomePage from './pages/HomePage';
 import ListingDetailPage from './pages/ListingDetailPage';
@@ -9,55 +9,66 @@ import MyListingsPage from './pages/MyListingsPage';
 import FavoritesPage from './pages/FavoritesPage';
 import CreateListingPage from './pages/CreateListingPage';
 import AdminPage from './pages/AdminPage';
+import LoginPage from './pages/AuthPage'; 
+import RegisterPage from './pages/RegisterPage';
+import React from 'react';
 
 export const router = createBrowserRouter([
   {
     path: '/',
-    Component: RootLayout,
+    element: <RootLayout />, // Sửa Component thành element
     children: [
       {
         index: true,
-        Component: HomePage
+        element: <HomePage /> // Sửa Component thành element
       },
       {
         path: 'listing/:id',
-        Component: ListingDetailPage
+        element: <ListingDetailPage />
       },
       {
         path: 'compare',
-        Component: ComparePage
+        element: <ComparePage />
       },
       {
         path: 'pricing',
-        Component: BoostPackagePage
+        element: <BoostPackagePage />
       },
       {
         path: 'chat',
-        Component: ChatPage
+        element: <ChatPage />
       },
       {
         path: 'my-listings',
-        Component: MyListingsPage
+        element: <MyListingsPage />
       },
       {
         path: 'favorites',
-        Component: FavoritesPage
+        element: <FavoritesPage />
       },
       {
         path: 'create-listing',
-        Component: CreateListingPage
+        element: <CreateListingPage />
       },
       {
         path: 'edit-listing/:id',
-        Component: CreateListingPage
+        element: <CreateListingPage />
       },
       {
         path: 'admin',
-        Component: AdminPage
+        element: <AdminPage />
+      },
+      {
+        path: 'login', // Thêm route login
+        element: <LoginPage /> // Sử dụng LoginPage
+      },
+      {
+        path: 'register',
+        element: <RegisterPage />
       },
       {
         path: '*',
-        Component: () => (
+        element: (
           <div className="min-h-screen bg-gray-50 flex items-center justify-center">
             <div className="text-center">
               <h1 className="text-6xl font-bold text-gray-900 mb-4">404</h1>

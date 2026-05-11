@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { Facebook, Mail, Phone, MapPin } from 'lucide-react';
+import React from 'react';
 
 export function Footer() {
   return (
