@@ -9,24 +9,102 @@ import {
   ArrowRight,
   ShieldCheck
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+
+import { Link, useNavigate } from 'react-router-dom';
+import { registerUser } from '../../services/authService';
 
 export default function RegisterPage() {
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
+
+  const navigate = useNavigate();
+
+  const [showPassword, setShowPassword] =
+    useState(false);
+
+  const [showConfirm, setShowConfirm] =
+    useState(false);
+
+  const [formData, setFormData] = useState({
+    fullName: '',
+    email: '',
+    password: '',
+    confirmPassword: ''
+  });
+
+  const [loading, setLoading] =
+    useState(false);
+
+  const [error, setError] =
+    useState('');
+
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value
+    });
+  };
+
+  const handleRegister = async (
+    e: React.FormEvent
+  ) => {
+
+    e.preventDefault();
+
+    if (
+      formData.password !==
+      formData.confirmPassword
+    ) {
+
+      setError('Mật khẩu xác nhận không khớp');
+      return;
+    }
+
+    try {
+
+      setLoading(true);
+      setError('');
+
+      const response = await registerUser({
+        fullName: formData.fullName,
+        email: formData.email,
+        password: formData.password
+      });
+
+      alert(response);
+
+      navigate('/login');
+
+    } catch (err: any) {
+
+      setError(
+        err.response?.data ||
+        'Đăng ký thất bại'
+      );
+
+    } finally {
+
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="min-h-screen flex">
+
       {/* LEFT */}
       <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-purple-700 via-indigo-700 to-blue-600 relative overflow-hidden">
+
         <div className="absolute inset-0 bg-black/10" />
 
-        {/* Blur */}
         <div className="absolute top-16 left-16 w-72 h-72 bg-white/10 rounded-full blur-3xl" />
+
         <div className="absolute bottom-16 right-16 w-72 h-72 bg-pink-400/20 rounded-full blur-3xl" />
 
         <div className="relative z-10 flex flex-col justify-center px-16 text-white">
+
           <div className="flex items-center gap-3 mb-8">
+
             <div className="p-4 rounded-2xl bg-white/10 backdrop-blur-md">
               <Laptop className="w-10 h-10" />
             </div>
@@ -54,6 +132,7 @@ export default function RegisterPage() {
           </p>
 
           <div className="space-y-5">
+
             <div className="flex items-center gap-4">
               <div className="p-2 rounded-lg bg-white/10">
                 <ShieldCheck className="w-5 h-5" />
@@ -89,26 +168,11 @@ export default function RegisterPage() {
 
       {/* RIGHT */}
       <div className="w-full lg:w-1/2 bg-gray-50 flex items-center justify-center px-6 py-12">
+
         <div className="w-full max-w-md">
-          {/* MOBILE LOGO */}
-          <div className="lg:hidden flex items-center justify-center gap-3 mb-10">
-            <div className="p-3 rounded-2xl bg-gradient-to-r from-blue-600 to-purple-600 text-white">
-              <Laptop className="w-6 h-6" />
-            </div>
 
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">
-                C2C Laptop
-              </h1>
-
-              <p className="text-gray-500 text-sm">
-                Marketplace Platform
-              </p>
-            </div>
-          </div>
-
-          {/* CARD */}
           <div className="bg-white rounded-3xl shadow-xl border border-gray-100 p-8">
+
             <div className="mb-8">
               <h2 className="text-3xl font-bold text-gray-900 mb-2">
                 Tạo tài khoản
@@ -119,151 +183,162 @@ export default function RegisterPage() {
               </p>
             </div>
 
-            <form className="space-y-5">
-              {/* NAME */}
+            <form
+              onSubmit={handleRegister}
+              className="space-y-5"
+            >
+
+              {/* FULL NAME */}
               <div>
+
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Họ và tên
                 </label>
 
                 <div className="relative">
+
                   <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
 
                   <input
                     type="text"
+                    name="fullName"
+                    value={formData.fullName}
+                    onChange={handleChange}
                     placeholder="Nguyễn Văn A"
-                    className="w-full h-14 pl-12 pr-4 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
+                    className="w-full h-14 pl-12 pr-4 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    required
                   />
                 </div>
               </div>
 
               {/* EMAIL */}
               <div>
+
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Email
                 </label>
 
                 <div className="relative">
+
                   <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
 
                   <input
                     type="email"
+                    name="email"
+                    value={formData.email}
+                    onChange={handleChange}
                     placeholder="example@email.com"
-                    className="w-full h-14 pl-12 pr-4 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
+                    className="w-full h-14 pl-12 pr-4 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    required
                   />
                 </div>
               </div>
 
               {/* PASSWORD */}
               <div>
+
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Mật khẩu
                 </label>
 
                 <div className="relative">
+
                   <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
 
                   <input
                     type={showPassword ? 'text' : 'password'}
+                    name="password"
+                    value={formData.password}
+                    onChange={handleChange}
                     placeholder="Nhập mật khẩu"
-                    className="w-full h-14 pl-12 pr-14 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
+                    className="w-full h-14 pl-12 pr-14 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    required
                   />
 
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    onClick={() =>
+                      setShowPassword(!showPassword)
+                    }
+                    className="absolute right-4 top-1/2 -translate-y-1/2"
                   >
-                    {showPassword ? (
-                      <EyeOff className="w-5 h-5" />
-                    ) : (
-                      <Eye className="w-5 h-5" />
-                    )}
+                    {
+                      showPassword
+                        ? <EyeOff className="w-5 h-5 text-gray-400" />
+                        : <Eye className="w-5 h-5 text-gray-400" />
+                    }
                   </button>
                 </div>
               </div>
 
-              {/* CONFIRM */}
+              {/* CONFIRM PASSWORD */}
               <div>
+
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Xác nhận mật khẩu
                 </label>
 
                 <div className="relative">
+
                   <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
 
                   <input
                     type={showConfirm ? 'text' : 'password'}
+                    name="confirmPassword"
+                    value={formData.confirmPassword}
+                    onChange={handleChange}
                     placeholder="Nhập lại mật khẩu"
-                    className="w-full h-14 pl-12 pr-14 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
+                    className="w-full h-14 pl-12 pr-14 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    required
                   />
 
                   <button
                     type="button"
-                    onClick={() => setShowConfirm(!showConfirm)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    onClick={() =>
+                      setShowConfirm(!showConfirm)
+                    }
+                    className="absolute right-4 top-1/2 -translate-y-1/2"
                   >
-                    {showConfirm ? (
-                      <EyeOff className="w-5 h-5" />
-                    ) : (
-                      <Eye className="w-5 h-5" />
-                    )}
+                    {
+                      showConfirm
+                        ? <EyeOff className="w-5 h-5 text-gray-400" />
+                        : <Eye className="w-5 h-5 text-gray-400" />
+                    }
                   </button>
                 </div>
               </div>
 
-              {/* TERMS */}
-              <label className="flex items-start gap-3 text-sm text-gray-600">
-                <input type="checkbox" className="mt-1 rounded" />
-
-                <span>
-                  Tôi đồng ý với{' '}
-                  <button
-                    type="button"
-                    className="text-purple-600 font-medium hover:text-purple-700"
-                  >
-                    điều khoản sử dụng
-                  </button>{' '}
-                  và{' '}
-                  <button
-                    type="button"
-                    className="text-purple-600 font-medium hover:text-purple-700"
-                  >
-                    chính sách bảo mật
-                  </button>
-                </span>
-              </label>
+              {/* ERROR */}
+              {
+                error && (
+                  <div className="bg-red-50 border border-red-200 text-red-500 text-sm px-4 py-3 rounded-xl">
+                    {error}
+                  </div>
+                )
+              }
 
               {/* BUTTON */}
               <button
                 type="submit"
-                className="w-full h-14 rounded-xl bg-gradient-to-r from-purple-600 to-blue-600 text-white font-semibold flex items-center justify-center gap-2 hover:opacity-90 transition-all shadow-lg"
+                disabled={loading}
+                className="w-full h-14 rounded-xl bg-gradient-to-r from-purple-600 to-blue-600 text-white font-semibold flex items-center justify-center gap-2 hover:opacity-90 transition-all"
               >
-                Tạo tài khoản
+                {
+                  loading
+                    ? 'Đang xử lý...'
+                    : 'Tạo tài khoản'
+                }
+
                 <ArrowRight className="w-5 h-5" />
               </button>
             </form>
 
-            {/* DIVIDER */}
-            <div className="relative my-8">
-              <div className="border-t border-gray-200" />
-
-              <span className="absolute left-1/2 -translate-x-1/2 -top-3 bg-white px-4 text-sm text-gray-400">
-                hoặc
-              </span>
-            </div>
-
-            {/* GOOGLE */}
-            <button className="w-full h-14 rounded-xl border border-gray-200 hover:bg-gray-50 transition-all font-medium text-gray-700">
-              Đăng ký với Google
-            </button>
-
-            {/* LOGIN */}
             <p className="text-center text-gray-500 mt-8">
               Đã có tài khoản?{' '}
+
               <Link
                 to="/login"
-                className="text-purple-600 font-semibold hover:text-purple-700"
+                className="text-purple-600 font-semibold"
               >
                 Đăng nhập
               </Link>
