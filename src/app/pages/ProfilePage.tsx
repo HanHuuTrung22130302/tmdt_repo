@@ -1,0 +1,340 @@
+import React from 'react';
+
+import {
+  Mail,
+  Phone,
+  MapPin,
+  Calendar,
+  ShieldCheck,
+  Edit,
+  Package,
+  Heart,
+  MessageCircle,
+  Star
+} from 'lucide-react';
+
+export default function ProfilePage() {
+
+  const user = {
+    fullName: 'Anh Tuan',
+    email: 'anhtuan@gmail.com',
+    phone: '0123456789',
+    address: 'TP. Hồ Chí Minh',
+    avatar:
+      'https://api.dicebear.com/7.x/avataaars/svg?seed=john',
+    joinDate: '05/2026'
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+
+      {/* HERO */}
+      <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-700 text-white">
+
+        <div className="max-w-7xl mx-auto px-4 py-12">
+
+          <div className="flex flex-col lg:flex-row items-center lg:items-end gap-8">
+
+            {/* AVATAR */}
+            <div className="relative">
+
+              <img
+                src={user.avatar}
+                alt="avatar"
+                className="w-40 h-40 rounded-3xl border-4 border-white shadow-2xl bg-white"
+              />
+
+              <div className="absolute -bottom-3 -right-3 bg-green-500 border-4 border-white w-10 h-10 rounded-full" />
+            </div>
+
+            {/* INFO */}
+            <div className="flex-1 text-center lg:text-left">
+
+              <div className="flex items-center justify-center lg:justify-start gap-3 mb-4">
+
+                <h1 className="text-4xl font-bold">
+                  {user.fullName}
+                </h1>
+
+                <div className="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-sm font-medium">
+                  Thành viên VIP
+                </div>
+              </div>
+
+              <p className="text-blue-100 text-lg mb-6">
+                Người dùng đáng tin cậy trên nền tảng C2C Laptop Marketplace
+              </p>
+
+              <div className="flex flex-wrap gap-6 justify-center lg:justify-start text-blue-50">
+
+                <div className="flex items-center gap-2">
+                  <Mail className="w-5 h-5" />
+                  {user.email}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Phone className="w-5 h-5" />
+                  {user.phone}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <MapPin className="w-5 h-5" />
+                  {user.address}
+                </div>
+              </div>
+            </div>
+
+            {/* BUTTON */}
+            <button className="px-6 py-3 bg-white text-blue-600 font-semibold rounded-xl hover:bg-gray-100 transition-all flex items-center gap-2 shadow-lg">
+              <Edit className="w-5 h-5" />
+              Chỉnh sửa hồ sơ
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* CONTENT */}
+      <div className="max-w-7xl mx-auto px-4 py-8">
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+          {/* LEFT */}
+          <div className="space-y-6">
+
+            {/* ABOUT */}
+            <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6">
+
+              <h2 className="text-xl font-bold text-gray-900 mb-6">
+                Thông tin cá nhân
+              </h2>
+
+              <div className="space-y-5">
+
+                <div className="flex items-start gap-4">
+
+                  <div className="p-3 rounded-xl bg-blue-50">
+                    <Mail className="w-5 h-5 text-blue-600" />
+                  </div>
+
+                  <div>
+                    <p className="text-sm text-gray-500">
+                      Email
+                    </p>
+
+                    <p className="font-medium text-gray-900">
+                      {user.email}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-4">
+
+                  <div className="p-3 rounded-xl bg-green-50">
+                    <Phone className="w-5 h-5 text-green-600" />
+                  </div>
+
+                  <div>
+                    <p className="text-sm text-gray-500">
+                      Số điện thoại
+                    </p>
+
+                    <p className="font-medium text-gray-900">
+                      {user.phone}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-4">
+
+                  <div className="p-3 rounded-xl bg-purple-50">
+                    <MapPin className="w-5 h-5 text-purple-600" />
+                  </div>
+
+                  <div>
+                    <p className="text-sm text-gray-500">
+                      Địa chỉ
+                    </p>
+
+                    <p className="font-medium text-gray-900">
+                      {user.address}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-4">
+
+                  <div className="p-3 rounded-xl bg-orange-50">
+                    <Calendar className="w-5 h-5 text-orange-600" />
+                  </div>
+
+                  <div>
+                    <p className="text-sm text-gray-500">
+                      Tham gia
+                    </p>
+
+                    <p className="font-medium text-gray-900">
+                      {user.joinDate}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* VERIFY */}
+            <div className="bg-gradient-to-r from-green-500 to-emerald-600 rounded-3xl text-white p-6 shadow-lg">
+
+              <div className="flex items-center gap-3 mb-4">
+
+                <ShieldCheck className="w-8 h-8" />
+
+                <div>
+                  <h3 className="font-bold text-xl">
+                    Đã xác minh
+                  </h3>
+
+                  <p className="text-green-100">
+                    Tài khoản đáng tin cậy
+                  </p>
+                </div>
+              </div>
+
+              <p className="text-green-50 leading-relaxed">
+                Người dùng đã xác minh email và số điện thoại.
+                Có lịch sử giao dịch tốt trên hệ thống.
+              </p>
+            </div>
+          </div>
+
+          {/* RIGHT */}
+          <div className="lg:col-span-2 space-y-6">
+
+            {/* STATS */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+
+              <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 text-center">
+
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-blue-50 flex items-center justify-center mb-4">
+
+                  <Package className="w-7 h-7 text-blue-600" />
+                </div>
+
+                <h3 className="text-3xl font-bold text-gray-900">
+                  12
+                </h3>
+
+                <p className="text-gray-500 mt-1">
+                  Tin đăng
+                </p>
+              </div>
+
+              <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 text-center">
+
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-pink-50 flex items-center justify-center mb-4">
+
+                  <Heart className="w-7 h-7 text-pink-600" />
+                </div>
+
+                <h3 className="text-3xl font-bold text-gray-900">
+                  28
+                </h3>
+
+                <p className="text-gray-500 mt-1">
+                  Yêu thích
+                </p>
+              </div>
+
+              <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 text-center">
+
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-green-50 flex items-center justify-center mb-4">
+
+                  <MessageCircle className="w-7 h-7 text-green-600" />
+                </div>
+
+                <h3 className="text-3xl font-bold text-gray-900">
+                  85
+                </h3>
+
+                <p className="text-gray-500 mt-1">
+                  Tin nhắn
+                </p>
+              </div>
+
+              <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 text-center">
+
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-yellow-50 flex items-center justify-center mb-4">
+
+                  <Star className="w-7 h-7 text-yellow-600" />
+                </div>
+
+                <h3 className="text-3xl font-bold text-gray-900">
+                  4.9
+                </h3>
+
+                <p className="text-gray-500 mt-1">
+                  Đánh giá
+                </p>
+              </div>
+            </div>
+
+            {/* RECENT ACTIVITY */}
+            <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6">
+
+              <h2 className="text-2xl font-bold text-gray-900 mb-6">
+                Hoạt động gần đây
+              </h2>
+
+              <div className="space-y-5">
+
+                <div className="flex items-start gap-4 p-4 rounded-2xl bg-gray-50">
+
+                  <div className="w-3 h-3 rounded-full bg-blue-500 mt-2" />
+
+                  <div>
+                    <p className="font-medium text-gray-900">
+                      Đăng tin mới
+                    </p>
+
+                    <p className="text-gray-500 text-sm mt-1">
+                      MacBook Pro M3 Pro 14 inch
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-4 p-4 rounded-2xl bg-gray-50">
+
+                  <div className="w-3 h-3 rounded-full bg-green-500 mt-2" />
+
+                  <div>
+                    <p className="font-medium text-gray-900">
+                      Hoàn thành giao dịch
+                    </p>
+
+                    <p className="text-gray-500 text-sm mt-1">
+                      Dell XPS 15 9520
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-4 p-4 rounded-2xl bg-gray-50">
+
+                  <div className="w-3 h-3 rounded-full bg-purple-500 mt-2" />
+
+                  <div>
+                    <p className="font-medium text-gray-900">
+                      Nhận đánh giá 5 sao
+                    </p>
+
+                    <p className="text-gray-500 text-sm mt-1">
+                      Từ người mua tại Hà Nội
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  );
+}
