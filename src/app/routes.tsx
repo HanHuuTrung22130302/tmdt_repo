@@ -11,6 +11,8 @@ import CreateListingPage from './pages/CreateListingPage';
 import AdminPage from './pages/AdminPage';
 import LoginPage from './pages/AuthPage'; 
 import RegisterPage from './pages/RegisterPage';
+import ProfilePage from './pages/ProfilePage';
+import HowItWorksPage from './pages/HowItWorksPage';
 import React from 'react';
 
 export const router = createBrowserRouter([
@@ -65,6 +67,14 @@ export const router = createBrowserRouter([
       {
         path: 'register',
         element: <RegisterPage />
+      },
+      {
+        path: 'profile',
+        element: <ProfilePage />
+      },
+      {
+        path: 'how-it-works',
+        element: <HowItWorksPage />
       },
       {
         path: '*',
