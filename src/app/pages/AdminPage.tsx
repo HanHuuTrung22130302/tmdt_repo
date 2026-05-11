@@ -1,7 +1,9 @@
-import { Link } from 'react-router';
+
 import { Check, X, Eye, Flag } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { CONDITIONS } from '../../utils/constants';
+
+import React, { useState } from 'react';
 
 export default function AdminPage() {
   const { listings } = useApp();
