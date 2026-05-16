@@ -33,7 +33,6 @@ public class AuthService {
     }
 
     public String login(LoginRequest request) {
-
         User user = userRepository.findByEmail(request.getEmail())
                 .orElse(null);
 
@@ -50,6 +49,7 @@ public class AuthService {
             return "Wrong password";
         }
 
-        return "Login success";
+        // Trả về ID của user thay vì chuỗi thông báo thành công
+        return user.getId().toString();
     }
 }
