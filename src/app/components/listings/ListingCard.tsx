@@ -33,6 +33,18 @@ export function ListingCard({ listing }: ListingCardProps) {
     addToCompare(listing.id);
   };
 
+  // 🛠️ GIẢI PHÁP Ở ĐÂY: Lấy ảnh an toàn
+  // Kiểm tra nếu images tồn tại và có phần tử thì lấy ảnh đầu tiên, nếu không thì dùng ảnh giữ chỗ
+  let displayImage = 'https://placehold.co/800x600/e2e8f0/1e293b?text=No+Image';
+  if (listing.images && listing.images.length > 0) {
+    // Tùy thuộc vào việc `images` của bạn là mảng string hay mảng object
+    // Nếu mảng string: listing.images[0]
+    // Nếu mảng object: listing.images[0].imageUrl
+    displayImage = typeof listing.images[0] === 'string' 
+      ? listing.images[0] 
+      : (listing.images[0] as any).imageUrl || displayImage;
+  }
+
   return (
     <Link
       to={`/listing/${listing.id}`}
@@ -43,7 +55,7 @@ export function ListingCard({ listing }: ListingCardProps) {
       {/* Image */}
       <div className="relative aspect-[4/3] overflow-hidden bg-gray-100">
         <img
-          src={listing.images[0]}
+          src={displayImage} // 🛠️ Dùng biến an toàn đã xử lý ở trên
           alt={listing.title}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
         />
@@ -92,15 +104,17 @@ export function ListingCard({ listing }: ListingCardProps) {
 
         {/* Specs */}
         <div className="flex flex-wrap gap-2 mb-3 text-xs text-gray-600">
-          <span className="px-2 py-1 bg-gray-100 rounded">{listing.cpu}</span>
-          <span className="px-2 py-1 bg-gray-100 rounded">{listing.ram}</span>
-          <span className="px-2 py-1 bg-gray-100 rounded">{listing.storage}</span>
+          <div className="flex flex-wrap gap-2 mb-3 text-xs text-gray-600">
+              <span className="px-2 py-1 bg-gray-100 rounded">{listing.cpu || (listing as any).spec?.cpu}</span>
+              <span className="px-2 py-1 bg-gray-100 rounded">{listing.ram || (listing as any).spec?.ram}</span>
+              <span className="px-2 py-1 bg-gray-100 rounded">{listing.storage || (listing as any).spec?.storage}</span>
+          </div>
         </div>
 
         {/* Price */}
         <div className="mb-3">
           <span className="text-2xl font-bold text-red-600">
-            {listing.price.toLocaleString('vi-VN')} ₫
+            {listing.price ? listing.price.toLocaleString('vi-VN') : '0'} ₫
           </span>
         </div>
 
@@ -112,18 +126,18 @@ export function ListingCard({ listing }: ListingCardProps) {
           </div>
           <div className="flex items-center gap-1 text-sm text-gray-500">
             <Eye className="w-4 h-4" />
-            <span>{listing.viewsCount}</span>
+            <span>{listing.viewsCount || 0}</span>
           </div>
         </div>
 
         {/* Seller */}
         <div className="flex items-center gap-2 mt-3 pt-3 border-t">
           <img
-            src={listing.seller?.avatar}
-            alt={listing.seller?.fullName}
+            src={listing.seller?.avatar || 'https://ui-avatars.com/api/?name=' + (listing.seller?.fullName || 'User')}
+            alt={listing.seller?.fullName || 'Người bán'}
             className="w-6 h-6 rounded-full"
           />
-          <span className="text-sm text-gray-600">{listing.seller?.fullName}</span>
+          <span className="text-sm text-gray-600">{listing.seller?.fullName || 'Chưa cập nhật'}</span>
         </div>
       </div>
     </Link>

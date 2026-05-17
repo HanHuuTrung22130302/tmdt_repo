@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { TrendingUp, Zap, ArrowRight } from 'lucide-react';
 import { ListingCard } from '../components/listings/ListingCard';
-import { ListingFilters } from '../components/listings/ListingFilters';
+import { ListingFilters } from '../components/listings/ListingFiltersRefactored';
 import {
   Pagination,
   PaginationContent,
@@ -12,32 +12,32 @@ import {
 } from '../components/ui/pagination';
 import { Link } from 'react-router';
 import { fetchListings } from '../../services/listingService';
+import { SORT_OPTIONS } from '../../utils/filterUtils';
+import { useFilterSort } from '../../hooks/useFilterSort';
 import { Listing } from '../../types';
 import React from 'react';
 
-export default function HomePage() {
+const PAGE_SIZE = 12;
 
-  type SortByOption = 'newest' | 'price_low' | 'price_high' | 'popular';
+export default function HomePage() {
+  const {
+    filters,
+    sortBy,
+    page,
+    searchQuery,
+    activeFilterCount,
+    setFilters,
+    setSortBy,
+    setSearchQuery,
+    setPage,
+    clearFilters,
+  } = useFilterSort();
 
   const [listings, setListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [sortBy, setSortBy] = useState<SortByOption>('newest');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [page, setPage] = useState(0);
-  const [pageSize] = useState(12);
   const [totalItems, setTotalItems] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
-
-  const [filters, setFilters] = useState({
-    minPrice: '',
-    maxPrice: '',
-    brands: [] as string[],
-    conditions: [] as string[],
-    ram: [] as string[],
-    storage: [] as string[],
-    locations: [] as string[]
-  });
 
   const totalListings = totalItems;
   const showEmptyState = !loading && totalItems === 0;
@@ -54,23 +54,8 @@ export default function HomePage() {
     return pages;
   };
 
-  const handleFilterChange = (newFilters: typeof filters) => {
-    setFilters(newFilters);
-    setPage(0);
-  };
-
-  const handleSearchChange = (newSearch: string) => {
-    setSearchQuery(newSearch);
-    setPage(0);
-  };
-
-  const handleSortChange = (newSort: SortByOption) => {
-    setSortBy(newSort);
-    setPage(0);
-  };
-
   useEffect(() => {
-    // Kỹ thuật Debounce: Chờ người dùng dừng gõ 500ms rồi mới gọi API
+    // Debounce: Chờ người dùng dừng gõ 500ms rồi mới gọi API
     const delayDebounceFn = setTimeout(async () => {
       setLoading(true);
       setError('');
@@ -78,11 +63,11 @@ export default function HomePage() {
       try {
         const result = await fetchListings({
           page,
-          size: pageSize,
+          size: PAGE_SIZE,
           search: searchQuery,
           sortBy,
-          minPrice: filters.minPrice ? Number(filters.minPrice) : undefined,
-          maxPrice: filters.maxPrice ? Number(filters.maxPrice) : undefined,
+          minPrice: filters.minPrice,
+          maxPrice: filters.maxPrice,
           brands: filters.brands,
           conditions: filters.conditions,
           ram: filters.ram,
@@ -101,7 +86,7 @@ export default function HomePage() {
     }, 500);
 
     return () => clearTimeout(delayDebounceFn);
-  }, [filters, searchQuery, sortBy, page, pageSize]);
+  }, [filters, searchQuery, sortBy, page]);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -119,7 +104,7 @@ export default function HomePage() {
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-center">
               <button
-                onClick={() => handleSearchChange('')}
+                onClick={() => setSearchQuery('')}
                 className="px-6 py-3 bg-white text-blue-600 font-semibold rounded-lg hover:bg-gray-100 transition-colors"
               >
                 Tìm ngay
@@ -137,7 +122,7 @@ export default function HomePage() {
                 <input
                   type="search"
                   value={searchQuery}
-                  onChange={(e) => handleSearchChange(e.target.value)}
+                  onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Tìm kiếm laptop theo hãng, model, cấu hình..."
                   className="w-full rounded-full border border-white/50 bg-white/90 px-5 py-3 text-gray-900 shadow-sm outline-none transition focus:border-blue-300"
                 />
@@ -181,7 +166,12 @@ export default function HomePage() {
 
           {/* FILTERS */}
           <div className="lg:col-span-1">
-            <ListingFilters onFilterChange={handleFilterChange} />
+            <ListingFilters
+              filters={filters}
+              activeFilterCount={activeFilterCount}
+              onFilterChange={setFilters}
+              onClearFilters={clearFilters}
+            />
           </div>
 
           {/* LISTINGS */}
@@ -200,20 +190,21 @@ export default function HomePage() {
                 <input
                   type="search"
                   value={searchQuery}
-                  onChange={(e) => handleSearchChange(e.target.value)}
+                  onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Tìm kiếm tên, hãng, model..."
                   className="w-full sm:w-80 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
 
                 <select
                   value={sortBy}
-                  onChange={(e) => handleSortChange(e.target.value as SortByOption)}
+                  onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
                   className="px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
-                  <option value="newest">Mới nhất</option>
-                  <option value="price_low">Giá thấp đến cao</option>
-                  <option value="price_high">Giá cao đến thấp</option>
-                  <option value="popular">Xem nhiều nhất</option>
+                  {SORT_OPTIONS.map(option => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -300,6 +291,12 @@ export default function HomePage() {
                 <p className="text-gray-600 mb-4">
                   Thử thay đổi bộ lọc hoặc tìm kiếm sản phẩm khác
                 </p>
+                <button
+                  onClick={clearFilters}
+                  className="px-4 py-2 text-blue-600 hover:text-blue-700 font-medium"
+                >
+                  Xóa tất cả bộ lọc
+                </button>
               </div>
             )}
 
