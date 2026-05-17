@@ -1,10 +1,18 @@
 package com.example.backend.repository;
 
 import com.example.backend.entity.Listing;
+import com.example.backend.enums.ListingStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.stereotype.Repository;
 
-@Repository
+import java.util.Optional;
+
 public interface ListingRepository extends JpaRepository<Listing, Long> {
-    // Có thể thêm các hàm tìm kiếm sau, ví dụ: tìm theo brand, khoảng giá...
+
+    Page<Listing> findByStatus(ListingStatus status, Pageable pageable);
+
+    Optional<Listing> findByIdAndStatus(Long id, ListingStatus status);
+
+    Page<Listing> findBySellerId(Long sellerId, Pageable pageable);
 }

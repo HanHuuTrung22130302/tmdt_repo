@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router';
-import { Upload, X, Plus } from 'lucide-react';
+import { Upload, X } from 'lucide-react';
 import {
   LAPTOP_BRANDS,
   CPU_TYPES,
@@ -11,20 +11,25 @@ import {
   CONDITIONS,
   VIETNAM_CITIES
 } from '../../utils/constants';
+import { listingService } from '../../services/listingService';
 
 export default function CreateListingPage() {
   const navigate = useNavigate();
-  const [images, setImages] = useState<string[]>([]);
+
+  const [imagePreviews, setImagePreviews] = useState<string[]>([]);
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const [formData, setFormData] = useState({
     title: '',
-    brand: '',
+    brandId: '',
     model: '',
     cpu: '',
     ram: '',
     storage: '',
     gpu: '',
     screen: '',
-    condition: 'used',
+    laptopCondition: 'used',
     price: '',
     description: '',
     location: '',
@@ -33,32 +38,87 @@ export default function CreateListingPage() {
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (files) {
-      // Mock upload - in reality would upload to storage
-      const newImages = Array.from(files).map(file => URL.createObjectURL(file));
-      setImages(prev => [...prev, ...newImages].slice(0, 8));
-    }
+
+    if (!files) return;
+
+    const selectedFiles = Array.from(files);
+    const remainingSlots = 8 - imageFiles.length;
+    const filesToAdd = selectedFiles.slice(0, remainingSlots);
+
+    const newPreviews = filesToAdd.map(file => URL.createObjectURL(file));
+
+    setImageFiles(prev => [...prev, ...filesToAdd]);
+    setImagePreviews(prev => [...prev, ...newPreviews]);
   };
 
   const removeImage = (index: number) => {
-    setImages(prev => prev.filter((_, i) => i !== index));
-  };
+    URL.revokeObjectURL(imagePreviews[index]);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    console.log('Submitting listing:', { ...formData, images });
-    alert('Tin đăng đã được gửi và đang chờ duyệt!');
-    navigate('/my-listings');
+    setImagePreviews(prev => prev.filter((_, i) => i !== index));
+    setImageFiles(prev => prev.filter((_, i) => i !== index));
   };
 
   const updateField = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+      try {
+        setIsSubmitting(true);
+      const userId = localStorage.getItem('userId');
+      if (!userId) {
+        alert('Bạn cần đăng nhập để thực hiện chức năng này!');
+        navigate('/login');
+        return;
+      }
+      if (imageFiles.length === 0) {
+        alert('Vui lòng tải lên ít nhất 1 hình ảnh sản phẩm!');
+        return;
+      }
+
+      const data = new FormData();
+
+      // Tạm thời hard-code userId/categoryId để test.
+      // Sau này lấy userId từ login context.
+      data.append('userId', userId);
+      data.append('categoryId', '1');
+
+      data.append("brandId", "1");
+      data.append('title', formData.title);
+      data.append('price', formData.price);
+      data.append('description', formData.description);
+      data.append('location', formData.location);
+      data.append('contactPhone', formData.contactPhone);
+
+      data.append('model', formData.model);
+      data.append('cpu', formData.cpu);
+      data.append('ram', formData.ram);
+      data.append('storage', formData.storage);
+      data.append('gpu', formData.gpu);
+      data.append('screen', formData.screen);
+      data.append('laptopCondition', formData.laptopCondition);
+
+      imageFiles.forEach(file => {
+        data.append('images', file);
+      });
+
+      await listingService.createListing(data);
+
+      alert('Tin đăng đã được gửi và đang chờ duyệt!');
+      navigate('/my-listings');
+    } catch (error) {
+      console.error(error);
+      alert('Đăng tin thất bại!');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 py-8">
       <div className="max-w-4xl mx-auto px-4">
-        {/* Header */}
         <div className="mb-8">
           <Link to="/my-listings" className="text-blue-600 hover:text-blue-700 mb-4 inline-block">
             ← Quay lại
@@ -68,15 +128,15 @@ export default function CreateListingPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Images */}
           <div className="bg-white rounded-lg shadow-sm p-6">
             <h2 className="font-semibold text-gray-900 mb-4">Hình ảnh *</h2>
             <p className="text-sm text-gray-600 mb-4">Tối đa 8 ảnh. Ảnh đầu tiên sẽ là ảnh đại diện.</p>
 
             <div className="grid grid-cols-4 gap-4">
-              {images.map((image, index) => (
+              {imagePreviews.map((image, index) => (
                 <div key={index} className="relative aspect-square rounded-lg overflow-hidden bg-gray-100 group">
                   <img src={image} alt="" className="w-full h-full object-cover" />
+
                   <button
                     type="button"
                     onClick={() => removeImage(index)}
@@ -84,6 +144,7 @@ export default function CreateListingPage() {
                   >
                     <X className="w-4 h-4" />
                   </button>
+
                   {index === 0 && (
                     <div className="absolute bottom-2 left-2 px-2 py-1 bg-blue-600 text-white text-xs rounded">
                       Ảnh chính
@@ -92,10 +153,11 @@ export default function CreateListingPage() {
                 </div>
               ))}
 
-              {images.length < 8 && (
+              {imagePreviews.length < 8 && (
                 <label className="aspect-square border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center cursor-pointer hover:border-blue-500 hover:bg-blue-50 transition-colors">
                   <Upload className="w-8 h-8 text-gray-400 mb-2" />
                   <span className="text-sm text-gray-600">Thêm ảnh</span>
+
                   <input
                     type="file"
                     accept="image/*"
@@ -108,7 +170,6 @@ export default function CreateListingPage() {
             </div>
           </div>
 
-          {/* Basic Info */}
           <div className="bg-white rounded-lg shadow-sm p-6">
             <h2 className="font-semibold text-gray-900 mb-4">Thông tin cơ bản</h2>
 
@@ -134,13 +195,16 @@ export default function CreateListingPage() {
                   </label>
                   <select
                     required
-                    value={formData.brand}
-                    onChange={(e) => updateField('brand', e.target.value)}
+                    value={formData.brandId}
+                    onChange={(e) => updateField('brandId', e.target.value)}
                     className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     <option value="">Chọn hãng</option>
-                    {LAPTOP_BRANDS.map(brand => (
-                      <option key={brand} value={brand}>{brand}</option>
+
+                    {LAPTOP_BRANDS.map((brand, index) => (
+                      <option key={brand} value={String(index + 1)}>
+                        {brand}
+                      </option>
                     ))}
                   </select>
                 </div>
@@ -167,12 +231,14 @@ export default function CreateListingPage() {
                   </label>
                   <select
                     required
-                    value={formData.condition}
-                    onChange={(e) => updateField('condition', e.target.value)}
+                    value={formData.laptopCondition}
+                    onChange={(e) => updateField('laptopCondition', e.target.value)}
                     className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     {CONDITIONS.map(cond => (
-                      <option key={cond.value} value={cond.value}>{cond.label}</option>
+                      <option key={cond.value} value={cond.value}>
+                        {cond.label}
+                      </option>
                     ))}
                   </select>
                 </div>
@@ -194,7 +260,6 @@ export default function CreateListingPage() {
             </div>
           </div>
 
-          {/* Specifications */}
           <div className="bg-white rounded-lg shadow-sm p-6">
             <h2 className="font-semibold text-gray-900 mb-4">Cấu hình</h2>
 
@@ -284,7 +349,6 @@ export default function CreateListingPage() {
             </div>
           </div>
 
-          {/* Description */}
           <div className="bg-white rounded-lg shadow-sm p-6">
             <h2 className="font-semibold text-gray-900 mb-4">Mô tả chi tiết</h2>
             <textarea
@@ -297,7 +361,6 @@ export default function CreateListingPage() {
             />
           </div>
 
-          {/* Contact Info */}
           <div className="bg-white rounded-lg shadow-sm p-6">
             <h2 className="font-semibold text-gray-900 mb-4">Thông tin liên hệ</h2>
 
@@ -335,7 +398,6 @@ export default function CreateListingPage() {
             </div>
           </div>
 
-          {/* Actions */}
           <div className="flex gap-4">
             <button
               type="button"
@@ -344,11 +406,13 @@ export default function CreateListingPage() {
             >
               Hủy
             </button>
+
             <button
               type="submit"
-              className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:from-blue-700 hover:to-purple-700 transition-all font-semibold"
+              disabled={isSubmitting}
+              className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:from-blue-700 hover:to-purple-700 transition-all font-semibold disabled:opacity-60"
             >
-              Đăng tin
+              {isSubmitting ? 'Đang đăng...' : 'Đăng tin'}
             </button>
           </div>
         </form>
