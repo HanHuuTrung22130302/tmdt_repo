@@ -31,3 +31,12 @@ build/
 
 ### VS Code ###
 .vscode/
+
+node_modules/
+dist/
+.env
+
+.idea/
+
+target/
+*.class

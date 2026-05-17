@@ -26,6 +26,7 @@ export interface Listing {
   description: string;
   location: string;
   contactPhone: string;
+  thumbnailUrl?: string;
   images: string[];
   status: 'pending' | 'approved' | 'rejected' | 'sold' | 'available';
   viewsCount: number;
