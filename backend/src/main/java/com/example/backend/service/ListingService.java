@@ -8,16 +8,21 @@ import com.example.backend.repository.BrandRepository;
 import com.example.backend.repository.CategoryRepository;
 import com.example.backend.repository.ListingRepository;
 import com.example.backend.repository.UserRepository;
+import com.example.backend.specification.ListingSpecification;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest; 
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort; 
+import org.springframework.data.jpa.domain.Specification; 
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-
 import java.time.LocalDateTime;
+import java.util.List; 
+import java.util.Locale; 
 
 @Service
 @RequiredArgsConstructor
@@ -28,7 +33,6 @@ public class ListingService {
     private final CategoryRepository categoryRepository;
     private final BrandRepository brandRepository;
     private final CloudinaryService cloudinaryService;
-
 
     @Transactional
     public ListingResponse createListing(ListingCreateRequest request) throws IOException {
@@ -41,7 +45,6 @@ public class ListingService {
 
         Brand brand = brandRepository.findById(request.getBrandId())
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thương hiệu"));
-        
 
         Listing listing = new Listing();
         listing.setSeller(seller);
@@ -175,20 +178,9 @@ public class ListingService {
                 .and(ListingSpecification.maxPrice(maxPrice))
                 .and(ListingSpecification.valuesIn("brand", brands))
                 .and(ListingSpecification.valuesIn("condition", conditions))
-                .and(ListingSpecification.valuesIn("ram", ram))
-                .and(ListingSpecification.valuesIn("storage", storage))
+                .and(ListingSpecification.fieldContainsAny("ram", ram))
+                .and(ListingSpecification.fieldContainsAny("storage", storage))
                 .and(ListingSpecification.valuesIn("location", locations));
-
-        // Use fieldContainsAny for RAM and storage since they contain type info (e.g., "8GB DDR4")
-        Specification<Listing> ramSpec = (ram == null || ram.isEmpty()) ? null : getFieldContainsAny("ram", ram);
-        Specification<Listing> storageSpec = (storage == null || storage.isEmpty()) ? null : getFieldContainsAny("storage", storage);
-
-        if (ramSpec != null) {
-            spec = spec.and(ramSpec);
-        }
-        if (storageSpec != null) {
-            spec = spec.and(storageSpec);
-        }
 
         Sort sort = mapSort(sortBy);
         return listingRepository.findAll(spec, PageRequest.of(page, size, sort));
