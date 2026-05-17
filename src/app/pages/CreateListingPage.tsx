@@ -1,27 +1,44 @@
-import { useState } from 'react';
-import { useNavigate, Link } from 'react-router';
+import { useEffect, useState } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
 import { Upload, X } from 'lucide-react';
 import {
-  LAPTOP_BRANDS,
   CPU_TYPES,
   RAM_OPTIONS,
   STORAGE_OPTIONS,
   GPU_OPTIONS,
   SCREEN_SIZES,
-  CONDITIONS,
-  VIETNAM_CITIES
+  CONDITIONS
 } from '../../utils/constants';
-import { listingService } from '../../services/listingService';
+import { listingService, OptionResponse } from '../../services/listingService';
+
+// Định nghĩa kiểu dữ liệu cho API Tỉnh/Thành
+type LocationOption = {
+  code: number;
+  name: string;
+};
 
 export default function CreateListingPage() {
   const navigate = useNavigate();
 
+  const [categories, setCategories] = useState<OptionResponse[]>([]);
+  const [brands, setBrands] = useState<OptionResponse[]>([]);
+  
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // States quản lý dữ liệu Tỉnh/Huyện/Xã lấy từ API
+  const [provinces, setProvinces] = useState<LocationOption[]>([]);
+  const [districts, setDistricts] = useState<LocationOption[]>([]);
+  const [wards, setWards] = useState<LocationOption[]>([]);
+
+  // States lưu mã code đang chọn để gọi API cấp tiếp theo
+  const [selectedProvCode, setSelectedProvCode] = useState('');
+  const [selectedDistCode, setSelectedDistCode] = useState('');
+
   const [formData, setFormData] = useState({
     title: '',
+    categoryId: '',
     brandId: '',
     model: '',
     cpu: '',
@@ -32,19 +49,88 @@ export default function CreateListingPage() {
     laptopCondition: 'used',
     price: '',
     description: '',
-    location: '',
-    contactPhone: ''
+    contactPhone: '',
+    // Thay thế 'location' bằng 4 trường chi tiết
+    province: '',
+    district: '',
+    ward: '',
+    street: ''
   });
+
+  // Gọi API lấy Brands, Categories và Tỉnh/Thành khi trang load
+  useEffect(() => {
+    const fetchInitialData = async () => {
+      try {
+        const [categoryData, brandData, provinceData] = await Promise.all([
+          listingService.getCategories(),
+          listingService.getBrands(),
+          fetch('https://provinces.open-api.vn/api/p/').then(res => res.json())
+        ]);
+        setCategories(categoryData);
+        setBrands(brandData);
+        setProvinces(provinceData);
+      } catch (error) {
+        console.error(error);
+        alert('Có lỗi khi tải dữ liệu khởi tạo');
+      }
+    };
+    fetchInitialData();
+  }, []);
+
+  // Xử lý khi chọn Tỉnh/Thành phố
+  const handleProvinceChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const code = e.target.value;
+    setSelectedProvCode(code);
+    // Reset cấp dưới
+    setSelectedDistCode('');
+    setDistricts([]);
+    setWards([]);
+    
+    const provName = provinces.find(p => p.code.toString() === code)?.name || '';
+    setFormData(prev => ({ ...prev, province: provName, district: '', ward: '' }));
+
+    if (code) {
+      const res = await fetch(`https://provinces.open-api.vn/api/p/${code}?depth=2`);
+      const data = await res.json();
+      setDistricts(data.districts);
+    }
+  };
+
+  // Xử lý khi chọn Quận/Huyện
+  const handleDistrictChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const code = e.target.value;
+    setSelectedDistCode(code);
+    // Reset cấp dưới
+    setWards([]);
+    
+    const distName = districts.find(d => d.code.toString() === code)?.name || '';
+    setFormData(prev => ({ ...prev, district: distName, ward: '' }));
+
+    if (code) {
+      const res = await fetch(`https://provinces.open-api.vn/api/d/${code}?depth=2`);
+      const data = await res.json();
+      setWards(data.wards);
+    }
+  };
+
+  // Xử lý khi chọn Phường/Xã
+  const handleWardChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const code = e.target.value;
+    const wardName = wards.find(w => w.code.toString() === code)?.name || '';
+    updateField('ward', wardName);
+  };
+
+  const updateField = (field: string, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+  };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-
     if (!files) return;
 
     const selectedFiles = Array.from(files);
     const remainingSlots = 8 - imageFiles.length;
     const filesToAdd = selectedFiles.slice(0, remainingSlots);
-
     const newPreviews = filesToAdd.map(file => URL.createObjectURL(file));
 
     setImageFiles(prev => [...prev, ...filesToAdd]);
@@ -53,45 +139,45 @@ export default function CreateListingPage() {
 
   const removeImage = (index: number) => {
     URL.revokeObjectURL(imagePreviews[index]);
-
     setImagePreviews(prev => prev.filter((_, i) => i !== index));
     setImageFiles(prev => prev.filter((_, i) => i !== index));
-  };
-
-  const updateField = (field: string, value: string) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-      try {
-        setIsSubmitting(true);
-      const userId = localStorage.getItem('userId');
-      if (!userId) {
-        alert('Bạn cần đăng nhập để thực hiện chức năng này!');
-        navigate('/login');
-        return;
-      }
-      if (imageFiles.length === 0) {
-        alert('Vui lòng tải lên ít nhất 1 hình ảnh sản phẩm!');
-        return;
-      }
+    const userId = localStorage.getItem('userId');
+    if (!userId) {
+      alert('Bạn cần đăng nhập để thực hiện chức năng này!');
+      navigate('/login');
+      return;
+    }
+    
+    if (imageFiles.length === 0) {
+      alert('Vui lòng tải lên ít nhất 1 hình ảnh sản phẩm!');
+      return;
+    }
 
+    try {
+      setIsSubmitting(true);
       const data = new FormData();
 
-      // Tạm thời hard-code userId/categoryId để test.
-      // Sau này lấy userId từ login context.
-      data.append('userId', userId);
-      data.append('categoryId', '1');
+      // Gộp 4 trường địa chỉ thành 1 chuỗi để gửi xuống Backend
+      const fullLocation = [
+        formData.street, 
+        formData.ward, 
+        formData.district, 
+        formData.province
+      ].filter(Boolean).join(', '); // filter(Boolean) giúp loại bỏ khoảng trắng nếu họ ko nhập số nhà
 
-      data.append("brandId", "1");
+      data.append('userId', userId);
+      data.append('categoryId', formData.categoryId);
+      data.append('brandId', formData.brandId);
       data.append('title', formData.title);
       data.append('price', formData.price);
       data.append('description', formData.description);
-      data.append('location', formData.location);
+      data.append('location', fullLocation); // <-- Chuỗi vị trí hoàn chỉnh
       data.append('contactPhone', formData.contactPhone);
-
       data.append('model', formData.model);
       data.append('cpu', formData.cpu);
       data.append('ram', formData.ram);
@@ -128,15 +214,15 @@ export default function CreateListingPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
+          
+          {/* HÌNH ẢNH */}
           <div className="bg-white rounded-lg shadow-sm p-6">
             <h2 className="font-semibold text-gray-900 mb-4">Hình ảnh *</h2>
             <p className="text-sm text-gray-600 mb-4">Tối đa 8 ảnh. Ảnh đầu tiên sẽ là ảnh đại diện.</p>
-
             <div className="grid grid-cols-4 gap-4">
               {imagePreviews.map((image, index) => (
                 <div key={index} className="relative aspect-square rounded-lg overflow-hidden bg-gray-100 group">
                   <img src={image} alt="" className="w-full h-full object-cover" />
-
                   <button
                     type="button"
                     onClick={() => removeImage(index)}
@@ -144,7 +230,6 @@ export default function CreateListingPage() {
                   >
                     <X className="w-4 h-4" />
                   </button>
-
                   {index === 0 && (
                     <div className="absolute bottom-2 left-2 px-2 py-1 bg-blue-600 text-white text-xs rounded">
                       Ảnh chính
@@ -152,12 +237,10 @@ export default function CreateListingPage() {
                   )}
                 </div>
               ))}
-
               {imagePreviews.length < 8 && (
                 <label className="aspect-square border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center cursor-pointer hover:border-blue-500 hover:bg-blue-50 transition-colors">
                   <Upload className="w-8 h-8 text-gray-400 mb-2" />
                   <span className="text-sm text-gray-600">Thêm ảnh</span>
-
                   <input
                     type="file"
                     accept="image/*"
@@ -170,14 +253,12 @@ export default function CreateListingPage() {
             </div>
           </div>
 
+          {/* THÔNG TIN CƠ BẢN */}
           <div className="bg-white rounded-lg shadow-sm p-6">
             <h2 className="font-semibold text-gray-900 mb-4">Thông tin cơ bản</h2>
-
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Tiêu đề *
-                </label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Tiêu đề *</label>
                 <input
                   type="text"
                   required
@@ -190,9 +271,21 @@ export default function CreateListingPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Hãng *
-                  </label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Danh mục *</label>
+                  <select
+                    required
+                    value={formData.categoryId}
+                    onChange={(e) => updateField('categoryId', e.target.value)}
+                    className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="">Chọn danh mục</option>
+                    {categories.map(category => (
+                      <option key={category.id} value={String(category.id)}>{category.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Hãng *</label>
                   <select
                     required
                     value={formData.brandId}
@@ -200,19 +293,16 @@ export default function CreateListingPage() {
                     className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     <option value="">Chọn hãng</option>
-
-                    {LAPTOP_BRANDS.map((brand, index) => (
-                      <option key={brand} value={String(index + 1)}>
-                        {brand}
-                      </option>
+                    {brands.map(brand => (
+                      <option key={brand.id} value={String(brand.id)}>{brand.name}</option>
                     ))}
                   </select>
                 </div>
+              </div>
 
+              <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Model *
-                  </label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Model *</label>
                   <input
                     type="text"
                     required
@@ -222,31 +312,8 @@ export default function CreateListingPage() {
                     className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Tình trạng *
-                  </label>
-                  <select
-                    required
-                    value={formData.laptopCondition}
-                    onChange={(e) => updateField('laptopCondition', e.target.value)}
-                    className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    {CONDITIONS.map(cond => (
-                      <option key={cond.value} value={cond.value}>
-                        {cond.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Giá (VNĐ) *
-                  </label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Giá (VNĐ) *</label>
                   <input
                     type="number"
                     required
@@ -257,17 +324,27 @@ export default function CreateListingPage() {
                   />
                 </div>
               </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Tình trạng *</label>
+                <select
+                  required
+                  value={formData.laptopCondition}
+                  onChange={(e) => updateField('laptopCondition', e.target.value)}
+                  className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  {CONDITIONS.map(cond => <option key={cond.value} value={cond.value}>{cond.label}</option>)}
+                </select>
+              </div>
             </div>
           </div>
 
+          {/* CẤU HÌNH */}
           <div className="bg-white rounded-lg shadow-sm p-6">
             <h2 className="font-semibold text-gray-900 mb-4">Cấu hình</h2>
-
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  CPU *
-                </label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">CPU *</label>
                 <select
                   required
                   value={formData.cpu}
@@ -275,16 +352,11 @@ export default function CreateListingPage() {
                   className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="">Chọn CPU</option>
-                  {CPU_TYPES.map(cpu => (
-                    <option key={cpu} value={cpu}>{cpu}</option>
-                  ))}
+                  {CPU_TYPES.map(cpu => <option key={cpu} value={cpu}>{cpu}</option>)}
                 </select>
               </div>
-
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  RAM *
-                </label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">RAM *</label>
                 <select
                   required
                   value={formData.ram}
@@ -292,16 +364,11 @@ export default function CreateListingPage() {
                   className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="">Chọn RAM</option>
-                  {RAM_OPTIONS.map(ram => (
-                    <option key={ram} value={ram}>{ram}</option>
-                  ))}
+                  {RAM_OPTIONS.map(ram => <option key={ram} value={ram}>{ram}</option>)}
                 </select>
               </div>
-
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Ổ cứng *
-                </label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Ổ cứng *</label>
                 <select
                   required
                   value={formData.storage}
@@ -309,46 +376,35 @@ export default function CreateListingPage() {
                   className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="">Chọn ổ cứng</option>
-                  {STORAGE_OPTIONS.map(storage => (
-                    <option key={storage} value={storage}>{storage}</option>
-                  ))}
+                  {STORAGE_OPTIONS.map(storage => <option key={storage} value={storage}>{storage}</option>)}
                 </select>
               </div>
-
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  GPU
-                </label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">GPU</label>
                 <select
                   value={formData.gpu}
                   onChange={(e) => updateField('gpu', e.target.value)}
                   className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="">Chọn GPU (tùy chọn)</option>
-                  {GPU_OPTIONS.map(gpu => (
-                    <option key={gpu} value={gpu}>{gpu}</option>
-                  ))}
+                  {GPU_OPTIONS.map(gpu => <option key={gpu} value={gpu}>{gpu}</option>)}
                 </select>
               </div>
-
               <div className="col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Màn hình
-                </label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Màn hình</label>
                 <select
                   value={formData.screen}
                   onChange={(e) => updateField('screen', e.target.value)}
                   className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="">Chọn kích thước màn hình (tùy chọn)</option>
-                  {SCREEN_SIZES.map(screen => (
-                    <option key={screen} value={screen}>{screen}</option>
-                  ))}
+                  {SCREEN_SIZES.map(screen => <option key={screen} value={screen}>{screen}</option>)}
                 </select>
               </div>
             </div>
           </div>
 
+          {/* MÔ TẢ CHI TIẾT */}
           <div className="bg-white rounded-lg shadow-sm p-6">
             <h2 className="font-semibold text-gray-900 mb-4">Mô tả chi tiết</h2>
             <textarea
@@ -361,37 +417,81 @@ export default function CreateListingPage() {
             />
           </div>
 
+          {/* THÔNG TIN LIÊN HỆ & VỊ TRÍ */}
           <div className="bg-white rounded-lg shadow-sm p-6">
-            <h2 className="font-semibold text-gray-900 mb-4">Thông tin liên hệ</h2>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Địa điểm *
-                </label>
-                <select
-                  required
-                  value={formData.location}
-                  onChange={(e) => updateField('location', e.target.value)}
-                  className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="">Chọn thành phố</option>
-                  {VIETNAM_CITIES.map(city => (
-                    <option key={city} value={city}>{city}</option>
-                  ))}
-                </select>
+            <h2 className="font-semibold text-gray-900 mb-4">Thông tin liên hệ & Vị trí</h2>
+            
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                {/* 1. Chọn Tỉnh / Thành phố */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Tỉnh / Thành phố *</label>
+                  <select
+                    required
+                    value={selectedProvCode}
+                    onChange={handleProvinceChange}
+                    className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="">Chọn Tỉnh / Thành phố</option>
+                    {provinces.map(prov => <option key={prov.code} value={String(prov.code)}>{prov.name}</option>)}
+                  </select>
+                </div>
+                
+                {/* 2. Chọn Quận / Huyện */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Quận / Huyện *</label>
+                  <select
+                    required
+                    disabled={!selectedProvCode}
+                    value={selectedDistCode}
+                    onChange={handleDistrictChange}
+                    className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100"
+                  >
+                    <option value="">Chọn Quận / Huyện</option>
+                    {districts.map(dist => <option key={dist.code} value={String(dist.code)}>{dist.name}</option>)}
+                  </select>
+                </div>
               </div>
 
+              <div className="grid grid-cols-2 gap-4">
+                {/* 3. Chọn Phường / Xã */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Phường / Xã *</label>
+                  <select
+                    required
+                    disabled={!selectedDistCode}
+                    // Tìm code tương ứng từ tên đang lưu trong state
+                    value={wards.find(w => w.name === formData.ward)?.code.toString() || ''}
+                    onChange={handleWardChange}
+                    className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100"
+                  >
+                    <option value="">Chọn Phường / Xã</option>
+                    {wards.map(ward => <option key={ward.code} value={String(ward.code)}>{ward.name}</option>)}
+                  </select>
+                </div>
+
+                {/* 4. Số điện thoại */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Số điện thoại *</label>
+                  <input
+                    type="tel"
+                    required
+                    value={formData.contactPhone}
+                    onChange={(e) => updateField('contactPhone', e.target.value)}
+                    placeholder="VD: 0912345678"
+                    className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              {/* 5. Tên đường, Tòa nhà, Số nhà */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Số điện thoại *
-                </label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Số nhà, tên đường (Tùy chọn)</label>
                 <input
-                  type="tel"
-                  required
-                  value={formData.contactPhone}
-                  onChange={(e) => updateField('contactPhone', e.target.value)}
-                  placeholder="VD: 0912345678"
+                  type="text"
+                  value={formData.street}
+                  onChange={(e) => updateField('street', e.target.value)}
+                  placeholder="VD: Số 123, Đường Nguyễn Văn Cừ"
                   className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -406,7 +506,6 @@ export default function CreateListingPage() {
             >
               Hủy
             </button>
-
             <button
               type="submit"
               disabled={isSubmitting}
