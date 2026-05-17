@@ -6,9 +6,12 @@ import com.example.backend.service.ListingService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/listings")
@@ -43,5 +46,30 @@ public class ListingController {
             Pageable pageable
     ) {
         return ResponseEntity.ok(listingService.getMyListings(userId, pageable));
+    }
+
+    @GetMapping
+    public ResponseEntity<ListingPageResponse> getListings(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) Double minPrice,
+            @RequestParam(required = false) Double maxPrice,
+            @RequestParam(required = false) List<String> brands,
+            @RequestParam(required = false) List<String> conditions,
+            @RequestParam(required = false) List<String> ram,
+            @RequestParam(required = false) List<String> storage,
+            @RequestParam(required = false) List<String> locations,
+            @RequestParam(required = false, defaultValue = "newest") String sortBy,
+            @RequestParam(required = false, defaultValue = "0") int page,
+            @RequestParam(required = false, defaultValue = "12") int size
+    ) {
+        Page<Listing> listings = listingService.getListings(search, minPrice, maxPrice, brands, conditions, ram, storage, locations, sortBy, page, size);
+        ListingPageResponse response = new ListingPageResponse(
+                listings.getContent(),
+                listings.getTotalElements(),
+                listings.getTotalPages(),
+                listings.getNumber(),
+                listings.getSize()
+        );
+        return ResponseEntity.ok(response);
     }
 }
