@@ -1,12 +1,12 @@
 package com.example.backend.controller;
 
 import com.example.backend.dto.ListingCreateRequest;
-import com.example.backend.dto.ListingPageResponse;
-import com.example.backend.entity.Listing;
+import com.example.backend.dto.ListingResponse;
 import com.example.backend.service.ListingService;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Pageable;
+
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,28 +15,37 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/listings")
-@CrossOrigin(origins = "*") // Nhớ cấu hình CORS cho React gọi
+@CrossOrigin(origins = "*")
+@RequiredArgsConstructor
 public class ListingController {
 
-    @Autowired
-    private ListingService listingService;
+    private final ListingService listingService;
 
-    @PostMapping(value = "/create", consumes = {MediaType.MULTIPART_FORM_DATA_VALUE})
-    public ResponseEntity<?> createListing(@ModelAttribute ListingCreateRequest request) {
-        try {
-            // Lấy userId được gửi từ Frontend thay vì để 2L như cũ
-            Long currentUserId = request.getUserId();
+    // Đăng tin
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ListingResponse> createListing(@ModelAttribute ListingCreateRequest request) throws Exception {
+        return ResponseEntity.ok(listingService.createListing(request));
+    }
 
-            if (currentUserId == null) {
-                return ResponseEntity.badRequest().body("Thiếu ID người dùng!");
-            }
+    // Hiển thị danh sách tin đã duyệt
+    @GetMapping
+    public ResponseEntity<Page<ListingResponse>> getApprovedListings(Pageable pageable) {
+        return ResponseEntity.ok(listingService.getApprovedListings(pageable));
+    }
 
-            Listing savedListing = listingService.createListing(request, currentUserId);
-            return ResponseEntity.ok(savedListing);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body("Lỗi khi đăng tin: " + e.getMessage());
-        }
+    // Xem chi tiết tin đã duyệt
+    @GetMapping("/{id}")
+    public ResponseEntity<ListingResponse> getListingDetail(@PathVariable Long id) {
+        return ResponseEntity.ok(listingService.getApprovedListingDetail(id));
+    }
+
+    // Xem tin của user
+    @GetMapping("/my")
+    public ResponseEntity<Page<ListingResponse>> getMyListings(
+            @RequestParam Long userId,
+            Pageable pageable
+    ) {
+        return ResponseEntity.ok(listingService.getMyListings(userId, pageable));
     }
 
     @GetMapping

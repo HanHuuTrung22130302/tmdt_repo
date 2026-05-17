@@ -101,6 +101,8 @@ export function ListingFilters({ onFilterChange }: ListingFiltersProps) {
               <input
                 type="number"
                 placeholder="Từ"
+                min={0}
+                step={1000000}
                 value={filters.minPrice}
                 onChange={(e) => handleFilterChange('minPrice', e.target.value)}
                 className="px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -108,6 +110,8 @@ export function ListingFilters({ onFilterChange }: ListingFiltersProps) {
               <input
                 type="number"
                 placeholder="Đến"
+                min={0}
+                step={1000000}
                 value={filters.maxPrice}
                 onChange={(e) => handleFilterChange('maxPrice', e.target.value)}
                 className="px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"

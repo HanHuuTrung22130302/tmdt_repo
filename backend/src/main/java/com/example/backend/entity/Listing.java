@@ -1,70 +1,99 @@
 package com.example.backend.entity;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.example.backend.enums.ListingStatus;
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
-import java.util.Date;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Entity
 @Table(name = "listings")
-@Data
-@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
+@Getter
+@Setter
 public class Listing {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // Giả sử bạn đã có entity User. Ở đây dùng ManyToOne để map với người đăng.
+    // Người đăng tin
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id", nullable = false)
-    private User user;
+    @JoinColumn(name = "seller_id", nullable = false)
+    private User seller;
 
-    @Column(nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "category_id", nullable = false)
+    private Category category;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "brand_id", nullable = false)
+    private Brand brand;
+
+    @Column(nullable = false, length = 200)
     private String title;
-
-    private String brand;
-    private String model;
-    private String cpu;
-    private String ram;
-    private String storage;
-    private String gpu;
-    private String screen;
-
-    @Column(name = "item_condition") // Đổi tên để tránh từ khóa condition trong SQL
-    private String condition;
-
-    @Column(nullable = false)
-    private Double price;
 
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    @Column(nullable = false, precision = 15, scale = 2)
+    private BigDecimal price;
+
+    @Column(length = 255)
     private String location;
+
+    @Column(name = "contact_phone", length = 20)
     private String contactPhone;
 
-    // Lưu danh sách URL ảnh (List of Strings) vào một bảng phụ tự động
-    @ElementCollection
-    @CollectionTable(name = "listing_images", joinColumns = @JoinColumn(name = "listing_id"))
-    @Column(name = "image_url")
-    private List<String> images;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    private ListingStatus status = ListingStatus.PENDING_APPROVAL;
 
-    // Trạng thái: pending, approved, rejected
-    private String status = "pending";
+    @Column(name = "rejection_reason", columnDefinition = "TEXT")
+    private String rejectionReason;
 
+    // Admin duyệt tin
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "approved_by")
+    private User approvedBy;
+
+    @Column(name = "approved_at")
+    private LocalDateTime approvedAt;
+
+    @Column(name = "views_count", nullable = false)
     private Integer viewsCount = 0;
+
+    @Column(name = "is_boosted", nullable = false)
     private Boolean isBoosted = false;
-    private Date boostExpiresAt;
+
+    @Column(name = "boost_expires_at")
+    private LocalDateTime boostExpiresAt;
+
+    @Column(name = "expires_at")
+    private LocalDateTime expiresAt;
+
+    @OneToOne(mappedBy = "listing", cascade = CascadeType.ALL, orphanRemoval = true)
+    private ListingSpec spec;
+
+    @OneToMany(mappedBy = "listing", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ListingImage> images = new ArrayList<>();
+
+    @OneToMany(mappedBy = "listing", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ListingBoost> boosts = new ArrayList<>();
+
+    @OneToMany(mappedBy = "listing", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ListingReport> reports = new ArrayList<>();
 
     @CreationTimestamp
-    @Column(updatable = false)
-    private Date createdAt;
+    @Column(name = "created_at", updatable = false)
+    private LocalDateTime createdAt;
 
     @UpdateTimestamp
-    private Date updatedAt;
-
-    // TODO: Bổ sung Constructors, Getters và Setters (Hoặc dùng @Data của Lombok)
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
 }
