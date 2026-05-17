@@ -26,7 +26,7 @@ export interface Listing {
   location: string;
   contactPhone: string;
   images: string[];
-  status: 'pending' | 'approved' | 'rejected' | 'sold';
+  status: 'pending' | 'approved' | 'rejected' | 'sold' | 'available';
   viewsCount: number;
   isBoosted: boolean;
   boostExpiresAt?: Date;
