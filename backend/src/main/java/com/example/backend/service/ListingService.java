@@ -1,66 +1,155 @@
 package com.example.backend.service;
 
 import com.example.backend.dto.ListingCreateRequest;
-import com.example.backend.entity.Listing;
-import com.example.backend.entity.User;
+import com.example.backend.dto.ListingResponse;
+import com.example.backend.entity.*;
+import com.example.backend.enums.ListingStatus;
+import com.example.backend.repository.BrandRepository;
+import com.example.backend.repository.CategoryRepository;
 import com.example.backend.repository.ListingRepository;
 import com.example.backend.repository.UserRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.transaction.Transactional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
+import java.time.LocalDateTime;
 
 @Service
+@RequiredArgsConstructor
 public class ListingService {
 
-    @Autowired
-    private ListingRepository listingRepository;
+    private final ListingRepository listingRepository;
+    private final UserRepository userRepository;
+    private final CategoryRepository categoryRepository;
+    private final BrandRepository brandRepository;
+    private final CloudinaryService cloudinaryService;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Transactional
+    public ListingResponse createListing(ListingCreateRequest request) throws IOException {
 
-    @Autowired
-    private CloudinaryService cloudinaryService;
+        User seller = userRepository.findById(request.getUserId())
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy người dùng"));
 
-    public Listing createListing(ListingCreateRequest request, Long userId) throws IOException {
-        // 1. Tìm User đang đăng tin (giả sử lấy từ Token bảo mật, ở đây truyền ID tạm)
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+        Category category = categoryRepository.findById(request.getCategoryId())
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy danh mục"));
 
-        // 2. Upload tất cả hình ảnh lên Cloudinary và gom các URL lại
-        List<String> imageUrls = new ArrayList<>();
-        if (request.getImages() != null && !request.getImages().isEmpty()) {
-            for (MultipartFile file : request.getImages()) {
-                String url = cloudinaryService.uploadImage(file);
-                imageUrls.add(url);
-            }
-        }
+        Brand brand = brandRepository.findById(request.getBrandId())
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thương hiệu"));
 
-        // 3. Map dữ liệu từ DTO sang Entity
         Listing listing = new Listing();
-        listing.setUser(user);
+        listing.setSeller(seller);
+        listing.setCategory(category);
+        listing.setBrand(brand);
+
         listing.setTitle(request.getTitle());
-        listing.setBrand(request.getBrand());
-        listing.setModel(request.getModel());
-        listing.setCpu(request.getCpu());
-        listing.setRam(request.getRam());
-        listing.setStorage(request.getStorage());
-        listing.setGpu(request.getGpu());
-        listing.setScreen(request.getScreen());
-        listing.setCondition(request.getCondition());
         listing.setPrice(request.getPrice());
         listing.setDescription(request.getDescription());
         listing.setLocation(request.getLocation());
         listing.setContactPhone(request.getContactPhone());
-        listing.setImages(imageUrls);
 
-        // Mặc định khi mới đăng, status là "pending" (chờ duyệt)
-        listing.setStatus("pending");
+        listing.setStatus(ListingStatus.PENDING_APPROVAL);
+        listing.setViewsCount(0);
+        listing.setIsBoosted(false);
 
-        // 4. Lưu vào Database
-        return listingRepository.save(listing);
+        // Spec
+        ListingSpec spec = new ListingSpec();
+        spec.setListing(listing);
+        spec.setModel(request.getModel());
+        spec.setCpu(request.getCpu());
+        spec.setRam(request.getRam());
+        spec.setStorage(request.getStorage());
+        spec.setGpu(request.getGpu());
+        spec.setScreen(request.getScreen());
+        spec.setBattery(request.getBattery());
+        spec.setWeight(request.getWeight());
+        spec.setColor(request.getColor());
+        spec.setLaptopCondition(request.getLaptopCondition());
+        spec.setWarrantyInfo(request.getWarrantyInfo());
+
+        listing.setSpec(spec);
+
+        // Images
+        if (request.getImages() != null && !request.getImages().isEmpty()) {
+            int index = 0;
+
+            for (MultipartFile file : request.getImages()) {
+                if (file.isEmpty()) {
+                    continue;
+                }
+
+                String imageUrl = cloudinaryService.uploadImage(file);
+
+                ListingImage image = new ListingImage();
+                image.setListing(listing);
+                image.setImageUrl(imageUrl);
+                image.setDisplayOrder(index);
+                image.setIsThumbnail(index == 0);
+
+                listing.getImages().add(image);
+                index++;
+            }
+        }
+
+        Listing savedListing = listingRepository.save(listing);
+
+        return ListingResponse.fromEntity(savedListing);
+    }
+
+    @Transactional
+    public Page<ListingResponse> getApprovedListings(Pageable pageable) {
+        return listingRepository.findByStatus(ListingStatus.APPROVED, pageable)
+                .map(ListingResponse::fromEntity);
+    }
+
+    @Transactional
+    public ListingResponse getApprovedListingDetail(Long id) {
+        Listing listing = listingRepository.findByIdAndStatus(id, ListingStatus.APPROVED)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy tin đăng"));
+
+        listing.setViewsCount(listing.getViewsCount() + 1);
+
+        return ListingResponse.fromEntity(listing);
+    }
+
+    @Transactional
+    public Page<ListingResponse> getMyListings(Long userId, Pageable pageable) {
+        return listingRepository.findBySellerId(userId, pageable)
+                .map(ListingResponse::fromEntity);
+    }
+
+    @Transactional
+    public ListingResponse approveListing(Long listingId, Long adminId) {
+        Listing listing = listingRepository.findById(listingId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy tin đăng"));
+
+        User admin = userRepository.findById(adminId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy admin"));
+
+        listing.setStatus(ListingStatus.APPROVED);
+        listing.setApprovedBy(admin);
+        listing.setApprovedAt(LocalDateTime.now());
+        listing.setRejectionReason(null);
+
+        return ListingResponse.fromEntity(listing);
+    }
+
+    @Transactional
+    public ListingResponse rejectListing(Long listingId, Long adminId, String reason) {
+        Listing listing = listingRepository.findById(listingId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy tin đăng"));
+
+        User admin = userRepository.findById(adminId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy admin"));
+
+        listing.setStatus(ListingStatus.REJECTED);
+        listing.setApprovedBy(admin);
+        listing.setApprovedAt(LocalDateTime.now());
+        listing.setRejectionReason(reason);
+
+        return ListingResponse.fromEntity(listing);
     }
 }

@@ -48,35 +48,42 @@ export default function AuthPage() {
   const handleLogin = async (
     e: React.FormEvent
   ) => {
-
     e.preventDefault();
 
     try {
-
       setLoading(true);
       setError('');
 
-      const response =
-        await loginUser(formData);
+      const response = await loginUser(formData);
 
-      localStorage.setItem(
-        'userEmail',
-        formData.email
-      );
+      // 1. Chặn các lỗi từ backend trả về
+      if (response === "User not found") {
+        setError('Tài khoản không tồn tại!');
+        setLoading(false);
+        return;
+      }
+      
+      if (response === "Wrong password") {
+        setError('Mật khẩu không chính xác!');
+        setLoading(false);
+        return;
+      }
 
-      alert(response);
+      // 2. LƯU USER ID VÀO LOCAL STORAGE (response lúc này chính là ID)
+      localStorage.setItem('userId', response);
+      
+      // Vẫn lưu email như cũ của bạn
+      localStorage.setItem('userEmail', formData.email);
 
+      alert('Đăng nhập thành công!');
       navigate('/');
 
     } catch (err: any) {
-
       setError(
         err.response?.data ||
         'Đăng nhập thất bại'
       );
-
     } finally {
-
       setLoading(false);
     }
   };

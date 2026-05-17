@@ -10,7 +10,6 @@ export const LAPTOP_BRANDS = [
   'LG',
   'Samsung',
   'Gigabyte',
-  'Alienware'
 ];
 
 export const CPU_TYPES = [
