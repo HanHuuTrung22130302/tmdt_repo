@@ -14,6 +14,7 @@ export interface Listing {
   userId: string;
   title: string;
   brand: string;
+  brandName?: string;
   model: string;
   cpu: string;
   ram: string;

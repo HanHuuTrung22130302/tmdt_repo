@@ -25,15 +25,29 @@ public class ListingResponse {
     private String brandName;
 
     private String thumbnailUrl;
-    private List<String> imageUrls;
+    private List<String> images; 
+
+    private String cpu;
+    private String ram;
+    private String storage;
+    private String condition;
+
+    private SellerDto seller;
 
     private Integer viewsCount;
     private Boolean isBoosted;
-
     private LocalDateTime createdAt;
 
+    @Getter
+    @Builder
+    public static class SellerDto {
+        private Long id;
+        private String fullName;
+        private String avatar;
+    }
+
     public static ListingResponse fromEntity(Listing listing) {
-        List<String> imageUrls = listing.getImages()
+        List<String> images = listing.getImages()
                 .stream()
                 .map(image -> image.getImageUrl())
                 .toList();
@@ -43,7 +57,17 @@ public class ListingResponse {
                 .filter(image -> Boolean.TRUE.equals(image.getIsThumbnail()))
                 .map(image -> image.getImageUrl())
                 .findFirst()
-                .orElse(imageUrls.isEmpty() ? null : imageUrls.get(0));
+                .orElse(images.isEmpty() ? null : images.get(0));
+
+        // Lấy thông tin người bán (nếu có)
+        SellerDto sellerDto = null;
+        if (listing.getSeller() != null) {
+            sellerDto = SellerDto.builder()
+                    .id(listing.getSeller().getId())
+                    .fullName(listing.getSeller().getFullName())
+                    .avatar(null) // Tạm thời để null nếu database chưa lưu avatar
+                    .build();
+        }
 
         return ListingResponse.builder()
                 .id(listing.getId())
@@ -56,7 +80,15 @@ public class ListingResponse {
                 .categoryName(listing.getCategory() != null ? listing.getCategory().getName() : null)
                 .brandName(listing.getBrand() != null ? listing.getBrand().getName() : null)
                 .thumbnailUrl(thumbnailUrl)
-                .imageUrls(imageUrls)
+                .images(images) // Truyền mảng images vào đây
+                
+                // Trích xuất an toàn từ ListingSpec (tránh lỗi NullPointerException)
+                .cpu(listing.getSpec() != null ? listing.getSpec().getCpu() : null)
+                .ram(listing.getSpec() != null ? listing.getSpec().getRam() : null)
+                .storage(listing.getSpec() != null ? listing.getSpec().getStorage() : null)
+                .condition(listing.getSpec() != null ? listing.getSpec().getLaptopCondition() : null)
+                
+                .seller(sellerDto)
                 .viewsCount(listing.getViewsCount())
                 .isBoosted(listing.getIsBoosted())
                 .createdAt(listing.getCreatedAt())

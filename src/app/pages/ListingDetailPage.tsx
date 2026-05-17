@@ -1,32 +1,48 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router';
 import {
-  Heart,
-  MapPin,
-  Eye,
-  Phone,
-  MessageSquare,
-  Share2,
-  Flag,
-  ChevronLeft,
-  ChevronRight,
-  Zap,
-  Scale,
-  Calendar,
-  User
+  Heart, MapPin, Eye, Phone, MessageSquare, Share2, Flag,
+  ChevronLeft, ChevronRight, Zap, Scale, Calendar
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { CONDITIONS } from '../../utils/constants';
+import { Listing } from '../../types';
 
 export default function ListingDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { listings, favoriteIds, toggleFavorite, isAuthenticated, addToCompare } = useApp();
+  const { favoriteIds, toggleFavorite, isAuthenticated, addToCompare } = useApp();
+  
+  // 1. Khai báo state để chứa dữ liệu thật từ API
+  const [listing, setListing] = useState<Listing | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
-  const listing = listings.find(l => l.id === id);
+  // 2. Gọi API để lấy chi tiết 1 sản phẩm từ Spring Boot
+  useEffect(() => {
+    const fetchListingDetail = async () => {
+      try {
+        const response = await fetch(`http://localhost:8080/api/listings/${id}`);
+        if (!response.ok) {
+          throw new Error('Không tìm thấy sản phẩm');
+        }
+        const data = await response.json();
+        setListing(data);
+      } catch (err) {
+        setError('Không thể tải thông tin chi tiết. Vui lòng thử lại.');
+      } finally {
+        setLoading(false);
+      }
+    };
 
-  if (!listing) {
+    fetchListingDetail();
+  }, [id]);
+
+  // Xử lý khi đang tải hoặc lỗi
+  if (loading) return <div className="min-h-screen flex items-center justify-center">Đang tải dữ liệu...</div>;
+  
+  if (error || !listing) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
@@ -39,15 +55,20 @@ export default function ListingDetailPage() {
     );
   }
 
+  // 3. Xử lý an toàn mảng ảnh (Chống sập web)
+  const images = listing.images && listing.images.length > 0 
+    ? listing.images 
+    : ['https://placehold.co/800x600/e2e8f0/1e293b?text=No+Image'];
+
   const isFavorite = favoriteIds.includes(listing.id);
   const conditionInfo = CONDITIONS.find(c => c.value === listing.condition);
 
   const nextImage = () => {
-    setCurrentImageIndex((prev) => (prev + 1) % listing.images.length);
+    setCurrentImageIndex((prev) => (prev + 1) % images.length);
   };
 
   const prevImage = () => {
-    setCurrentImageIndex((prev) => (prev - 1 + listing.images.length) % listing.images.length);
+    setCurrentImageIndex((prev) => (prev - 1 + images.length) % images.length);
   };
 
   const handleChat = () => {
@@ -70,7 +91,6 @@ export default function ListingDetailPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-7xl mx-auto px-4 py-8">
-        {/* Breadcrumb */}
         <div className="mb-6">
           <Link to="/" className="text-blue-600 hover:text-blue-700">
             ← Quay lại danh sách
@@ -80,16 +100,16 @@ export default function ListingDetailPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Main Content */}
           <div className="lg:col-span-2 space-y-6">
-            {/* Images */}
+            
+            {/* Vùng chứa Ảnh */}
             <div className="bg-white rounded-lg shadow-sm overflow-hidden">
               <div className="relative aspect-[16/10] bg-gray-100">
                 <img
-                  src={listing.images[currentImageIndex]}
+                  src={images[currentImageIndex]}
                   alt={listing.title}
                   className="w-full h-full object-contain"
                 />
 
-                {/* Boosted Badge */}
                 {listing.isBoosted && (
                   <div className="absolute top-4 left-4 flex items-center gap-2 px-3 py-2 bg-gradient-to-r from-yellow-400 to-orange-500 text-white font-bold rounded-full shadow-lg">
                     <Zap className="w-5 h-5 fill-white" />
@@ -97,34 +117,25 @@ export default function ListingDetailPage() {
                   </div>
                 )}
 
-                {/* Navigation */}
-                {listing.images.length > 1 && (
+                {images.length > 1 && (
                   <>
-                    <button
-                      onClick={prevImage}
-                      className="absolute left-4 top-1/2 -translate-y-1/2 p-2 bg-black/50 hover:bg-black/70 text-white rounded-full transition-colors"
-                    >
+                    <button onClick={prevImage} className="absolute left-4 top-1/2 -translate-y-1/2 p-2 bg-black/50 hover:bg-black/70 text-white rounded-full transition-colors">
                       <ChevronLeft className="w-6 h-6" />
                     </button>
-                    <button
-                      onClick={nextImage}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 p-2 bg-black/50 hover:bg-black/70 text-white rounded-full transition-colors"
-                    >
+                    <button onClick={nextImage} className="absolute right-4 top-1/2 -translate-y-1/2 p-2 bg-black/50 hover:bg-black/70 text-white rounded-full transition-colors">
                       <ChevronRight className="w-6 h-6" />
                     </button>
-
-                    {/* Image Counter */}
                     <div className="absolute bottom-4 right-4 px-3 py-1 bg-black/70 text-white text-sm rounded-full">
-                      {currentImageIndex + 1} / {listing.images.length}
+                      {currentImageIndex + 1} / {images.length}
                     </div>
                   </>
                 )}
               </div>
 
-              {/* Thumbnails */}
-              {listing.images.length > 1 && (
+              {/* Thumbnails nhỏ */}
+              {images.length > 1 && (
                 <div className="p-4 flex gap-2 overflow-x-auto">
-                  {listing.images.map((image, index) => (
+                  {images.map((image, index) => (
                     <button
                       key={index}
                       onClick={() => setCurrentImageIndex(index)}
@@ -139,78 +150,60 @@ export default function ListingDetailPage() {
               )}
             </div>
 
-            {/* Title & Info */}
+            {/* Thông tin Chi tiết */}
             <div className="bg-white rounded-lg shadow-sm p-6">
               <h1 className="text-2xl font-bold text-gray-900 mb-4">{listing.title}</h1>
 
               <div className="flex flex-wrap items-center gap-4 mb-6 pb-6 border-b">
-                <div className={`px-3 py-1 ${conditionInfo?.color} rounded-full text-sm font-medium`}>
-                  {conditionInfo?.label}
+                <div className={`px-3 py-1 ${conditionInfo?.color || 'bg-gray-100'} rounded-full text-sm font-medium`}>
+                  {conditionInfo?.label || 'Chưa phân loại'}
                 </div>
                 <div className="flex items-center gap-1 text-gray-600">
                   <Eye className="w-4 h-4" />
-                  <span className="text-sm">{listing.viewsCount} lượt xem</span>
+                  <span className="text-sm">{listing.viewsCount || 0} lượt xem</span>
                 </div>
                 <div className="flex items-center gap-1 text-gray-600">
                   <Calendar className="w-4 h-4" />
                   <span className="text-sm">
-                    {new Date(listing.createdAt).toLocaleDateString('vi-VN')}
+                    {listing.createdAt ? new Date(listing.createdAt).toLocaleDateString('vi-VN') : 'Không rõ'}
                   </span>
                 </div>
               </div>
 
-              {/* Price */}
               <div className="mb-6">
                 <div className="text-3xl font-bold text-red-600 mb-2">
-                  {listing.price.toLocaleString('vi-VN')} ₫
+                  {listing.price ? listing.price.toLocaleString('vi-VN') : '0'} ₫
                 </div>
                 <p className="text-gray-600">Có thể thương lượng</p>
               </div>
 
-              {/* Specs */}
+              {/* Các thông số Cấu hình */}
               <div className="grid grid-cols-2 gap-4 mb-6">
                 <div className="p-4 bg-gray-50 rounded-lg">
                   <div className="text-sm text-gray-600 mb-1">Hãng</div>
-                  <div className="font-semibold text-gray-900">{listing.brand}</div>
-                </div>
-                <div className="p-4 bg-gray-50 rounded-lg">
-                  <div className="text-sm text-gray-600 mb-1">Model</div>
-                  <div className="font-semibold text-gray-900">{listing.model}</div>
+                  <div className="font-semibold text-gray-900">{listing.brandName || 'Không rõ'}</div>
                 </div>
                 <div className="p-4 bg-gray-50 rounded-lg">
                   <div className="text-sm text-gray-600 mb-1">CPU</div>
-                  <div className="font-semibold text-gray-900">{listing.cpu}</div>
+                  <div className="font-semibold text-gray-900">{listing.cpu || 'Không rõ'}</div>
                 </div>
                 <div className="p-4 bg-gray-50 rounded-lg">
                   <div className="text-sm text-gray-600 mb-1">RAM</div>
-                  <div className="font-semibold text-gray-900">{listing.ram}</div>
+                  <div className="font-semibold text-gray-900">{listing.ram || 'Không rõ'}</div>
                 </div>
                 <div className="p-4 bg-gray-50 rounded-lg">
                   <div className="text-sm text-gray-600 mb-1">Ổ cứng</div>
-                  <div className="font-semibold text-gray-900">{listing.storage}</div>
+                  <div className="font-semibold text-gray-900">{listing.storage || 'Không rõ'}</div>
                 </div>
-                {listing.gpu && (
-                  <div className="p-4 bg-gray-50 rounded-lg">
-                    <div className="text-sm text-gray-600 mb-1">GPU</div>
-                    <div className="font-semibold text-gray-900">{listing.gpu}</div>
-                  </div>
-                )}
-                {listing.screen && (
-                  <div className="p-4 bg-gray-50 rounded-lg">
-                    <div className="text-sm text-gray-600 mb-1">Màn hình</div>
-                    <div className="font-semibold text-gray-900">{listing.screen}</div>
-                  </div>
-                )}
                 <div className="p-4 bg-gray-50 rounded-lg">
                   <div className="text-sm text-gray-600 mb-1">Địa điểm</div>
                   <div className="font-semibold text-gray-900 flex items-center gap-1">
                     <MapPin className="w-4 h-4" />
-                    {listing.location}
+                    {listing.location || 'Không rõ'}
                   </div>
                 </div>
               </div>
 
-              {/* Description */}
               <div>
                 <h2 className="font-semibold text-gray-900 mb-3">Mô tả chi tiết</h2>
                 <p className="text-gray-700 whitespace-pre-line">{listing.description}</p>
@@ -218,44 +211,30 @@ export default function ListingDetailPage() {
             </div>
           </div>
 
-          {/* Sidebar */}
+          {/* Cột phải: Thông tin Người Bán */}
           <div className="lg:col-span-1">
             <div className="sticky top-24 space-y-4">
-              {/* Seller Info */}
               <div className="bg-white rounded-lg shadow-sm p-6">
                 <h3 className="font-semibold text-gray-900 mb-4">Thông tin người bán</h3>
                 <div className="flex items-center gap-3 mb-4">
                   <img
-                    src={listing.seller?.avatar}
+                    src={listing.seller?.avatar || 'https://ui-avatars.com/api/?name=' + (listing.seller?.fullName || 'User')}
                     alt={listing.seller?.fullName}
                     className="w-12 h-12 rounded-full"
                   />
                   <div>
-                    <div className="font-semibold text-gray-900">{listing.seller?.fullName}</div>
-                    <div className="text-sm text-gray-600">Thành viên từ 2024</div>
+                    <div className="font-semibold text-gray-900">{listing.seller?.fullName || 'Thành viên Ẩn danh'}</div>
                   </div>
                 </div>
 
                 <div className="space-y-2 mb-4 text-sm text-gray-700">
                   <div className="flex items-center gap-2">
-                    <MapPin className="w-4 h-4 text-gray-400" />
-                    <span>{listing.seller?.address}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
                     <Phone className="w-4 h-4 text-gray-400" />
-                    <span>{listing.contactPhone}</span>
+                    <span>{listing.contactPhone || 'Không công khai'}</span>
                   </div>
                 </div>
-
-                <Link
-                  to={`/seller/${listing.userId}`}
-                  className="block w-full px-4 py-2 border border-gray-300 text-gray-700 text-center rounded-lg hover:bg-gray-50 transition-colors mb-2"
-                >
-                  Xem trang cá nhân
-                </Link>
               </div>
 
-              {/* Actions */}
               <div className="bg-white rounded-lg shadow-sm p-6 space-y-3">
                 <button
                   onClick={handleChat}
@@ -265,56 +244,15 @@ export default function ListingDetailPage() {
                   Chat với người bán
                 </button>
 
-                <a
-                  href={`tel:${listing.contactPhone}`}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors"
-                >
-                  <Phone className="w-5 h-5" />
-                  Gọi điện
-                </a>
-
-                <div className="grid grid-cols-3 gap-2">
-                  <button
-                    onClick={() => toggleFavorite(listing.id)}
-                    className={`flex flex-col items-center justify-center p-3 rounded-lg border transition-colors ${
-                      isFavorite
-                        ? 'bg-red-50 border-red-500 text-red-600'
-                        : 'bg-white border-gray-300 text-gray-700 hover:border-red-500'
-                    }`}
+                {listing.contactPhone && (
+                  <a
+                    href={`tel:${listing.contactPhone}`}
+                    className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors"
                   >
-                    <Heart className={`w-5 h-5 mb-1 ${isFavorite ? 'fill-red-600' : ''}`} />
-                    <span className="text-xs">Lưu</span>
-                  </button>
-
-                  <button
-                    onClick={handleCompare}
-                    className="flex flex-col items-center justify-center p-3 rounded-lg border border-gray-300 text-gray-700 hover:border-purple-500 transition-colors"
-                  >
-                    <Scale className="w-5 h-5 mb-1" />
-                    <span className="text-xs">So sánh</span>
-                  </button>
-
-                  <button className="flex flex-col items-center justify-center p-3 rounded-lg border border-gray-300 text-gray-700 hover:border-blue-500 transition-colors">
-                    <Share2 className="w-5 h-5 mb-1" />
-                    <span className="text-xs">Chia sẻ</span>
-                  </button>
-                </div>
-
-                <button className="w-full flex items-center justify-center gap-2 px-4 py-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors">
-                  <Flag className="w-4 h-4" />
-                  <span className="text-sm">Báo cáo tin này</span>
-                </button>
-              </div>
-
-              {/* Safety Tips */}
-              <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                <h4 className="font-semibold text-gray-900 mb-2">⚠️ Lưu ý an toàn</h4>
-                <ul className="text-sm text-gray-700 space-y-1">
-                  <li>• Gặp mặt tại nơi công cộng</li>
-                  <li>• Kiểm tra kỹ sản phẩm trước khi mua</li>
-                  <li>• Không chuyển tiền trước</li>
-                  <li>• Đề nghị người bán cung cấp hóa đơn</li>
-                </ul>
+                    <Phone className="w-5 h-5" />
+                    Gọi điện
+                  </a>
+                )}
               </div>
             </div>
           </div>
