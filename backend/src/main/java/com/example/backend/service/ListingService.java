@@ -28,6 +28,7 @@ public class ListingService {
     private final BrandRepository brandRepository;
     private final CloudinaryService cloudinaryService;
 
+
     @Transactional
     public ListingResponse createListing(ListingCreateRequest request) throws IOException {
 
@@ -39,6 +40,7 @@ public class ListingService {
 
         Brand brand = brandRepository.findById(request.getBrandId())
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy thương hiệu"));
+        
 
         Listing listing = new Listing();
         listing.setSeller(seller);
