@@ -106,6 +106,19 @@ public class ListingService {
     }
 
     @Transactional
+    public Page<ListingResponse> getPendingListings(Pageable pageable) {
+        return listingRepository.findByStatus(ListingStatus.PENDING_APPROVAL, pageable)
+                .map(ListingResponse::fromEntity);
+    }
+
+    @Transactional
+    public ListingResponse getListingByIdForAdmin(Long id) {
+        Listing listing = listingRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy tin đăng"));
+        return ListingResponse.fromEntity(listing);
+    }
+
+    @Transactional
     public Page<ListingResponse> getApprovedListings(Pageable pageable) {
         return listingRepository.findByStatus(ListingStatus.APPROVED, pageable)
                 .map(ListingResponse::fromEntity);
