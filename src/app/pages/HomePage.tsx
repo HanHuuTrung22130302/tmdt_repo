@@ -16,10 +16,14 @@ import { SORT_OPTIONS } from '../../utils/filterUtils';
 import { useFilterSort } from '../../hooks/useFilterSort';
 import { Listing } from '../../types';
 import React from 'react';
+import { useApp } from '../../context/AppContext';
 
 const PAGE_SIZE = 12;
 
 export default function HomePage() {
+  const { user, isAuthenticated } = useApp();
+  console.log('HomePage - user:', user, 'isAuthenticated:', isAuthenticated);
+
   const {
     filters,
     sortBy,

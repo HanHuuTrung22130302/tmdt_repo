@@ -12,6 +12,7 @@ import AdminPage from './pages/AdminPage';
 import LoginPage from './pages/AuthPage'; 
 import RegisterPage from './pages/RegisterPage';
 import ProfilePage from './pages/ProfilePage';
+import EditProfilePage from './pages/EditprofilePage';
 import HowItWorksPage from './pages/HowItWorksPage';
 import React from 'react';
 
@@ -71,6 +72,10 @@ export const router = createBrowserRouter([
       {
         path: 'profile',
         element: <ProfilePage />
+      },
+      {
+        path: 'edit-profile', 
+        element: <EditProfilePage />
       },
       {
         path: 'how-it-works',

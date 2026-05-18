@@ -1,5 +1,4 @@
-import React from 'react';
-
+import React, { useEffect, useState } from 'react';
 import {
   Mail,
   Phone,
@@ -12,18 +11,98 @@ import {
   MessageCircle,
   Star
 } from 'lucide-react';
+import { useApp } from '../../context/AppContext';
+import { useNavigate } from 'react-router';
+
+interface UserStats {
+  totalListings: number;
+  totalFavorites: number;
+  totalMessages: number;
+  rating: number;
+}
 
 export default function ProfilePage() {
+  const { user, isAuthenticated } = useApp();
+  const navigate = useNavigate();
+  
+  const [stats, setStats] = useState<UserStats>({
+    totalListings: 0,
+    totalFavorites: 0,
+    totalMessages: 0,
+    rating: 0
+  });
+  const [loading, setLoading] = useState(true);
 
-  const user = {
-    fullName: 'Anh Tuan',
-    email: 'anhtuan@gmail.com',
-    phone: '0123456789',
-    address: 'TP. Hồ Chí Minh',
-    avatar:
-      'https://api.dicebear.com/7.x/avataaars/svg?seed=john',
-    joinDate: '05/2026'
-  };
+  // 🚀 STATE MỚI: Lưu thông tin cập nhật tức thời
+  const [freshUser, setFreshUser] = useState(user);
+
+  useEffect(() => {
+    if (!isAuthenticated || !user) {
+      navigate('/login');
+      return;
+    }
+
+    // Đảm bảo có dữ liệu mặc định lúc vừa load
+    setFreshUser(user);
+
+    // Hàm gọi API lấy thông tin Profile mới nhất từ Server
+    const fetchFreshUserData = async () => {
+      try {
+        const token = localStorage.getItem('authToken') || '';
+        const response = await fetch(`http://localhost:8080/api/auth/user/${user.id}`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          console.log("Dữ liệu User mới nhất từ Backend:", data); // Bạn có thể F12 xem log này để kiểm tra dữ liệu thực tế
+          
+          // 🚀 SỬA TẠI ĐÂY: Gán thẳng data từ backend trả về để tránh lệch tên biến
+          setFreshUser(data);
+        }
+      } catch (error) {
+        console.error('Không thể lấy thông tin user mới:', error);
+      }
+    };
+
+    // Fetch user stats từ backend (code cũ của bạn)
+    const fetchUserStats = async () => {
+      try {
+        setLoading(true);
+        const response = await fetch(
+          `http://localhost:8080/api/user/${user.id}/stats`,
+          {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('authToken') || ''}`
+            }
+          }
+        );
+
+        if (response.ok) {
+          const data = await response.json();
+          setStats(data);
+        } else {
+          console.warn('Stats API not available, using defaults');
+        }
+      } catch (error) {
+        console.error('Error fetching user stats:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    // Kích hoạt gọi API
+    fetchFreshUserData();
+    fetchUserStats();
+  }, [user, isAuthenticated, navigate]);
+
+  if (!isAuthenticated || !user || !freshUser) {
+    return null;
+  }
+
+  const joinDate = freshUser.createdAt 
+    ? new Date(freshUser.createdAt).toLocaleDateString('vi-VN', { year: 'numeric', month: '2-digit' })
+    : 'N/A';
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -39,9 +118,9 @@ export default function ProfilePage() {
             <div className="relative">
 
               <img
-                src={user.avatar}
+                src={freshUser.avatar || 'https://ui-avatars.com/api/?name=' + freshUser.fullName}
                 alt="avatar"
-                className="w-40 h-40 rounded-3xl border-4 border-white shadow-2xl bg-white"
+                className="w-40 h-40 rounded-3xl border-4 border-white shadow-2xl bg-white object-cover"
               />
 
               <div className="absolute -bottom-3 -right-3 bg-green-500 border-4 border-white w-10 h-10 rounded-full" />
@@ -53,7 +132,7 @@ export default function ProfilePage() {
               <div className="flex items-center justify-center lg:justify-start gap-3 mb-4">
 
                 <h1 className="text-4xl font-bold">
-                  {user.fullName}
+                  {freshUser.fullName}
                 </h1>
 
                 <div className="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-sm font-medium">
@@ -69,23 +148,26 @@ export default function ProfilePage() {
 
                 <div className="flex items-center gap-2">
                   <Mail className="w-5 h-5" />
-                  {user.email}
+                  {freshUser.email}
                 </div>
 
                 <div className="flex items-center gap-2">
                   <Phone className="w-5 h-5" />
-                  {user.phone}
+                  {freshUser.phone || 'Chưa cập nhật'}
                 </div>
 
                 <div className="flex items-center gap-2">
                   <MapPin className="w-5 h-5" />
-                  {user.address}
+                  {freshUser.address || 'Chưa cập nhật'}
                 </div>
               </div>
             </div>
 
             {/* BUTTON */}
-            <button className="px-6 py-3 bg-white text-blue-600 font-semibold rounded-xl hover:bg-gray-100 transition-all flex items-center gap-2 shadow-lg">
+            <button 
+              onClick={() => navigate('/edit-profile')} 
+              className="px-6 py-3 bg-white text-blue-600 font-semibold rounded-xl hover:bg-gray-100 transition-all flex items-center gap-2 shadow-lg"
+            >
               <Edit className="w-5 h-5" />
               Chỉnh sửa hồ sơ
             </button>
@@ -122,7 +204,7 @@ export default function ProfilePage() {
                     </p>
 
                     <p className="font-medium text-gray-900">
-                      {user.email}
+                      {freshUser.email}
                     </p>
                   </div>
                 </div>
@@ -139,7 +221,7 @@ export default function ProfilePage() {
                     </p>
 
                     <p className="font-medium text-gray-900">
-                      {user.phone}
+                      {freshUser.phone || 'Chưa cập nhật'}
                     </p>
                   </div>
                 </div>
@@ -156,7 +238,7 @@ export default function ProfilePage() {
                     </p>
 
                     <p className="font-medium text-gray-900">
-                      {user.address}
+                      {freshUser.address || 'Chưa cập nhật'}
                     </p>
                   </div>
                 </div>
@@ -173,7 +255,7 @@ export default function ProfilePage() {
                     </p>
 
                     <p className="font-medium text-gray-900">
-                      {user.joinDate}
+                      {joinDate}
                     </p>
                   </div>
                 </div>
@@ -219,7 +301,7 @@ export default function ProfilePage() {
                 </div>
 
                 <h3 className="text-3xl font-bold text-gray-900">
-                  12
+                  {loading ? '-' : stats.totalListings}
                 </h3>
 
                 <p className="text-gray-500 mt-1">
@@ -235,7 +317,7 @@ export default function ProfilePage() {
                 </div>
 
                 <h3 className="text-3xl font-bold text-gray-900">
-                  28
+                  {loading ? '-' : stats.totalFavorites}
                 </h3>
 
                 <p className="text-gray-500 mt-1">
@@ -251,7 +333,7 @@ export default function ProfilePage() {
                 </div>
 
                 <h3 className="text-3xl font-bold text-gray-900">
-                  85
+                  {loading ? '-' : stats.totalMessages}
                 </h3>
 
                 <p className="text-gray-500 mt-1">
@@ -267,7 +349,7 @@ export default function ProfilePage() {
                 </div>
 
                 <h3 className="text-3xl font-bold text-gray-900">
-                  4.9
+                  {loading ? '-' : stats.rating.toFixed(1)}
                 </h3>
 
                 <p className="text-gray-500 mt-1">
