@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.LocalDateTime;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 @Entity
 @Table(name = "chat_rooms")
@@ -12,6 +14,10 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@JsonIgnoreProperties({
+    "hibernateLazyInitializer",
+    "handler"
+})
 public class ChatRoom {
 
     @Id
@@ -29,8 +35,15 @@ public class ChatRoom {
     private User seller;
 
     @ManyToOne
-    @JoinColumn(name = "listing_id")
-    private Listing listing;
+@JoinColumn(name = "listing_id")
+@JsonIgnoreProperties({
+        "seller",
+        "images",
+        "spec",
+        "boosts",
+        "reports"
+})
+private Listing listing;
 
     private LocalDateTime createdAt = LocalDateTime.now();
 }

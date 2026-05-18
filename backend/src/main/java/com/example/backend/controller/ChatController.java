@@ -9,8 +9,14 @@ import com.example.backend.repository.ChatRoomRepository;
 import com.example.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.messaging.handler.annotation.MessageMapping;
+
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.web.bind.annotation.*;
+import com.example.backend.dto.CreateRoomRequest;
+import com.example.backend.entity.Listing;
+import com.example.backend.repository.ListingRepository;
+
+import java.util.Optional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -22,6 +28,7 @@ import java.util.List;
 public class ChatController {
 
     private final SimpMessagingTemplate messagingTemplate;
+    private final ListingRepository listingRepository;
 
     private final ChatMessageRepository chatMessageRepository;
     private final ChatRoomRepository chatRoomRepository;
@@ -57,4 +64,56 @@ public class ChatController {
         return chatMessageRepository
                 .findByRoomIdOrderByCreatedAtAsc(roomId);
     }
+    @PostMapping("/room")
+public ChatRoom createOrGetRoom(
+        @RequestBody CreateRoomRequest request
+) {
+
+    Optional<ChatRoom> existingRoom =
+            chatRoomRepository
+                    .findByBuyerIdAndSellerIdAndListingId(
+                            request.getBuyerId(),
+                            request.getSellerId(),
+                            request.getListingId()
+                    );
+
+    if (existingRoom.isPresent()) {
+
+        return existingRoom.get();
+    }
+
+    User buyer =
+            userRepository
+                    .findById(request.getBuyerId())
+                    .orElseThrow();
+
+    User seller =
+            userRepository
+                    .findById(request.getSellerId())
+                    .orElseThrow();
+
+    Listing listing =
+            listingRepository
+                    .findById(request.getListingId())
+                    .orElseThrow();
+
+    ChatRoom room = ChatRoom.builder()
+            .buyer(buyer)
+            .seller(seller)
+            .listing(listing)
+            .build();
+
+    return chatRoomRepository.save(room);
+}
+@GetMapping("/rooms/{userId}")
+public List<ChatRoom> getUserRooms(
+        @PathVariable Long userId
+) {
+
+    return chatRoomRepository
+            .findByBuyerIdOrSellerId(
+                    userId,
+                    userId
+            );
+}
 }

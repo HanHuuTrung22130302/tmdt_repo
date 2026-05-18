@@ -6,6 +6,7 @@ import lombok.*;
 import java.time.LocalDateTime;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
+
 @Entity
 @Table(name = "chat_messages")
 @Getter
@@ -32,8 +33,9 @@ private ChatRoom room;
 @JoinColumn(name = "sender_id")
 @JsonIgnoreProperties({
         "password",
+        "createdAt",
         "updatedAt",
-        "createdAt"
+        "balance"
 })
 private User sender;
 

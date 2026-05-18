@@ -7,6 +7,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { CONDITIONS } from '../../utils/constants';
 import { Listing } from '../../types';
+import React from 'react';
 
 export default function ListingDetailPage() {
   const { id } = useParams();
@@ -76,7 +77,9 @@ export default function ListingDetailPage() {
       alert('Vui lòng đăng nhập để nhắn tin');
       return;
     }
-    navigate('/chat');
+    navigate(
+      `/chat?listingId=${listing.id}&sellerId=${listing.seller?.id}`
+    );
   };
 
   const handleCompare = () => {
