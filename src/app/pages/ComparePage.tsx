@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { X, ArrowLeft, Check } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import React from 'react';
 
 export default function ComparePage() {
   const { listings, compareIds, removeFromCompare, clearCompare } = useApp();
