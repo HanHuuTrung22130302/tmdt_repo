@@ -17,6 +17,9 @@ export function Header() {
   const { user, isAuthenticated, logout, unreadCount, compareIds } = useApp();
   const navigate = useNavigate();
 
+  // Debug log
+  console.log('Header - isAuthenticated:', isAuthenticated, 'user:', user);
+
   const handleLogout = () => {
     logout();
     navigate('/');

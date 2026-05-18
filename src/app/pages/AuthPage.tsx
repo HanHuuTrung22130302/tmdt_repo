@@ -15,11 +15,12 @@ import {
   useNavigate
 } from 'react-router-dom';
 
-import { loginUser } from '../../services/authService';
+import { useApp } from '../../context/AppContext';
 
 export default function AuthPage() {
 
   const navigate = useNavigate();
+  const { login } = useApp();
 
   const [showPassword, setShowPassword] =
     useState(false);
@@ -54,35 +55,21 @@ export default function AuthPage() {
       setLoading(true);
       setError('');
 
-      const response = await loginUser(formData);
-
-      // 1. Chặn các lỗi từ backend trả về
-      if (response === "User not found") {
-        setError('Tài khoản không tồn tại!');
-        setLoading(false);
-        return;
-      }
-      
-      if (response === "Wrong password") {
-        setError('Mật khẩu không chính xác!');
-        setLoading(false);
-        return;
-      }
-
-      // 2. LƯU USER ID VÀO LOCAL STORAGE (response lúc này chính là ID)
-      localStorage.setItem('userId', response);
-      
-      // Vẫn lưu email như cũ của bạn
-      localStorage.setItem('userEmail', formData.email);
+      const userData = await login(formData.email, formData.password);
+      console.log('Login successful, user:', userData);
 
       alert('Đăng nhập thành công!');
-      navigate('/');
+      
+      if (userData?.role?.toUpperCase() === 'ADMIN') {
+        navigate('/admin'); 
+      } else {
+        navigate('/');      
+      }
 
     } catch (err: any) {
-      setError(
-        err.response?.data ||
-        'Đăng nhập thất bại'
-      );
+      const errorMessage = err.message || err.response?.data || 'Đăng nhập thất bại';
+      console.error('Login error:', errorMessage);
+      setError(errorMessage);
     } finally {
       setLoading(false);
     }

@@ -1,12 +1,13 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import { User, Listing, Conversation } from '../types';
-import { mockListings, currentUser } from '../data/mockData';
+import { mockListings } from '../data/mockData';
+import { loginUser, getCurrentUser, logout as logoutService } from '../services/authService';
 
 interface AppContextType {
   // Auth
   user: User | null;
   isAuthenticated: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<User>;
   logout: () => void;
 
   // Listings
@@ -28,20 +29,69 @@ interface AppContextType {
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(currentUser);
+  const [user, setUser] = useState<User | null>(null);
   const [listings] = useState<Listing[]>(mockListings);
   const [favoriteIds, setFavoriteIds] = useState<string[]>(['1', '5']);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [conversations] = useState<Conversation[]>([]);
 
-  const login = async (email: string, password: string) => {
-    // Mock login
-    await new Promise(resolve => setTimeout(resolve, 500));
-    setUser(currentUser);
+  // Tải user từ localStorage khi app khởi động
+  useEffect(() => {
+    const loadUserFromStorage = async () => {
+      try {
+        const userData = await getCurrentUser();
+        setUser(userData);
+      } catch (error) {
+        console.error('Failed to load user from storage:', error);
+        setUser(null);
+      }
+    };
+
+    if (localStorage.getItem('userId') || localStorage.getItem('authToken')) {
+      loadUserFromStorage();
+    }
+  }, []);
+
+  const login = async (email: string, password: string): Promise<User> => {
+    try {
+      const response = await loginUser({ email, password });
+      
+      console.log('Login response:', response);
+      
+      // Kiểm tra nếu login fail
+      if (!response.success) {
+        throw new Error(response.message || 'Login failed');
+      }
+
+      // Response là AuthResponse object với id, fullName, email
+      if (response.id && response.email && response.fullName) {
+        const userData: User = {
+          id: response.id.toString(),
+          email: response.email,
+          fullName: response.fullName,
+          phone: '',
+          address: '',
+          role: 'user',
+          avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${response.email}`,
+          createdAt: new Date(),
+        };
+
+        setUser(userData);
+        localStorage.setItem('userId', response.id.toString());
+
+        return userData;
+      } else {
+        throw new Error('Invalid response format from login API');
+      }
+    } catch (error) {
+      console.error('Login failed:', error);
+      throw error;
+    }
   };
 
   const logout = () => {
     setUser(null);
+    logoutService();
   };
 
   const toggleFavorite = (listingId: string) => {
