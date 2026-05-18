@@ -3,6 +3,7 @@ package com.example.backend.entity;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "users")
@@ -24,4 +25,27 @@ public class User {
 
     @JsonIgnore
     private String password;
+
+    private String phone;
+
+    private String address;
+
+    private String avatar;
+
+    private double balance;
+
+    private LocalDateTime updatedAt;
+
+    @Builder.Default
+    private boolean isActive = true;
+
+    @Builder.Default
+    private String role = "USER";
+
+    @Builder.Default
+    private LocalDateTime createdAt = LocalDateTime.now();
+
+    public void setUpdatedAt(LocalDateTime updatedAt) {
+        this.updatedAt = updatedAt;
+    }
 }
