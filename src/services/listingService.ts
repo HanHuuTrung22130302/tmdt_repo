@@ -69,6 +69,16 @@ export const fetchListings = async (params: FetchListingsParams): Promise<FetchL
   }
 };
 
+// Thêm định nghĩa kiểu phân trang chuẩn của Spring Boot
+export type PaginatedResponse<T> = {
+  content: T[];
+  totalPages: number;
+  totalElements: number;
+  size: number;
+  number: number;
+};
+
+// GỘP CHUNG VÀO TRONG OBJECT listingService
 export const listingService = {
   createListing: async (formData: FormData) => {
     const response = await fetch(`${API_BASE_URL}/listings`, {
@@ -103,4 +113,55 @@ export const listingService = {
 
     return response.json();
   },
+
+  // ĐÃ DI CHUYỂN VÀO ĐÂY: Hàm lấy danh sách tin đăng của User
+  getMyListings: async (userId: string, page = 0, size = 10) => {
+    const response = await fetch(`${API_BASE_URL}/user-listings/${userId}?page=${page}&size=${size}`);
+    
+    if (!response.ok) {
+      throw new Error("Không lấy được danh sách tin đăng");
+    }
+    
+    return response.json();
+  },
+
+  // Thêm các hàm này vào bên trong object export const listingService = { ... } của file services/listingService.ts
+
+  // Lấy chi tiết tin đăng theo ID để hiển thị lên form sửa
+  getListingDetail: async (id: string) => {
+    const response = await fetch(`${API_BASE_URL}/user-listings/detail/${id}`);
+    if (!response.ok) {
+      throw new Error("Không lấy được chi tiết tin đăng");
+    }
+    return response.json();
+  },
+
+  // Gửi FormData cập nhật tin đăng (PUT)
+  updateListing: async (id: string, formData: FormData) => {
+    const response = await fetch(`${API_BASE_URL}/user-listings/${id}`, {
+      method: "PUT",
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(errorText || "Cập nhật tin đăng thất bại");
+    }
+
+    return response.json();
+  },
+
+  // Gửi request xóa tin đăng (DELETE)
+  deleteListing: async (id: string, userId: string) => {
+    const response = await fetch(`${API_BASE_URL}/user-listings/${id}?userId=${userId}`, {
+      method: "DELETE",
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(errorText || "Xóa tin đăng thất bại");
+    }
+
+    return response;
+  }
 };

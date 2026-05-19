@@ -1,19 +1,99 @@
-import { Link } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom'; // Đổi react-router thành react-router-dom
 import { Plus, Edit, Trash2, Eye, MessageSquare, Zap } from 'lucide-react';
-import { useApp } from '../../context/AppContext';
 import { CONDITIONS } from '../../utils/constants';
+import { listingService } from '../../services/listingService';
+
+// Định nghĩa Type chuẩn với cấu trúc Backend trả về
+type ListingResponse = {
+  id: number;
+  title: string;
+  price: number;
+  status: string;
+  thumbnailUrl: string;
+  images: string[];
+  cpu: string;
+  ram: string;
+  storage: string;
+  condition: string;
+  viewsCount: number;
+  isBoosted: boolean;
+};
 
 export default function MyListingsPage() {
-  const { user, listings } = useApp();
+  const navigate = useNavigate();
+  
+  // States quản lý dữ liệu thực tế từ API
+  const [myListings, setMyListings] = useState<ListingResponse[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  
+  // States quản lý phân trang
+  const [currentPage, setCurrentPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [totalElements, setTotalElements] = useState(0);
+  const handleDelete = async (listingId: number) => {
+    const userId = localStorage.getItem('userId');
+    if (!userId) return;
 
-  const myListings = listings.filter(l => l.userId === user?.id);
-
-  const stats = {
-    total: myListings.length,
-    approved: myListings.filter(l => l.status === 'approved').length,
-    pending: myListings.filter(l => l.status === 'pending').length,
-    sold: myListings.filter(l => l.status === 'sold').length
+    if (window.confirm('Bạn có chắc chắn muốn xóa vĩnh viễn tin đăng này không?')) {
+      try {
+        await listingService.deleteListing(String(listingId), userId);
+        alert('Xóa tin thành công!');
+        
+        // Cập nhật lại state danh sách ngay trên UI để ẩn bài vừa xóa mà không cần tải lại trang
+        setMyListings(prev => prev.filter(item => item.id !== listingId));
+      } catch (error) {
+        console.error(error);
+        alert('Xóa bài đăng thất bại!');
+      }
+    }
   };
+
+  useEffect(() => {
+    const fetchMyListings = async () => {
+      const userId = localStorage.getItem('userId');
+      
+      if (!userId) {
+        navigate('/login');
+        return;
+      }
+
+      try {
+        setIsLoading(true);
+        // Gọi API lấy 10 sản phẩm mỗi trang
+        const data = await listingService.getMyListings(userId, currentPage, 10);
+        
+        setMyListings(data.content);
+        setTotalPages(data.totalPages);
+        setTotalElements(data.totalElements);
+      } catch (error) {
+        console.error('Lỗi khi tải danh sách tin đăng:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchMyListings();
+  }, [navigate, currentPage]);
+
+  // Thống kê dựa trên dữ liệu hiện tại
+  const stats = {
+    total: totalElements, // Tổng toàn bộ tin đăng trên DB
+    approved: myListings.filter(l => l.status === 'APPROVED').length,
+    pending: myListings.filter(l => l.status === 'PENDING_APPROVAL').length,
+    sold: myListings.filter(l => l.status === 'SOLD').length
+  };
+
+  if (isLoading && myListings.length === 0) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="text-gray-500 font-medium flex items-center gap-2">
+          <span className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></span>
+          Đang tải dữ liệu...
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
@@ -42,15 +122,15 @@ export default function MyListingsPage() {
             </div>
             <div className="bg-white rounded-lg p-4 shadow-sm border border-green-200">
               <div className="text-2xl font-bold text-green-600 mb-1">{stats.approved}</div>
-              <div className="text-sm text-gray-600">Đã duyệt</div>
+              <div className="text-sm text-gray-600">Đã duyệt (trang này)</div>
             </div>
             <div className="bg-white rounded-lg p-4 shadow-sm border border-yellow-200">
               <div className="text-2xl font-bold text-yellow-600 mb-1">{stats.pending}</div>
-              <div className="text-sm text-gray-600">Chờ duyệt</div>
+              <div className="text-sm text-gray-600">Chờ duyệt (trang này)</div>
             </div>
             <div className="bg-white rounded-lg p-4 shadow-sm border border-gray-200">
               <div className="text-2xl font-bold text-gray-600 mb-1">{stats.sold}</div>
-              <div className="text-sm text-gray-600">Đã bán</div>
+              <div className="text-sm text-gray-600">Đã bán (trang này)</div>
             </div>
           </div>
         </div>
@@ -77,19 +157,23 @@ export default function MyListingsPage() {
           <div className="space-y-4">
             {myListings.map(listing => {
               const conditionInfo = CONDITIONS.find(c => c.value === listing.condition);
-              const statusColors = {
-                approved: 'bg-green-100 text-green-800',
-                pending: 'bg-yellow-100 text-yellow-800',
-                rejected: 'bg-red-100 text-red-800',
-                sold: 'bg-gray-100 text-gray-800'
+              
+              // Map trạng thái cho khớp với Backend (Viết hoa)
+              const statusColors: Record<string, string> = {
+                APPROVED: 'bg-green-100 text-green-800',
+                PENDING_APPROVAL: 'bg-yellow-100 text-yellow-800',
+                REJECTED: 'bg-red-100 text-red-800',
+                SOLD: 'bg-gray-100 text-gray-800'
               };
 
-              const statusLabels = {
-                approved: 'Đã duyệt',
-                pending: 'Chờ duyệt',
-                rejected: 'Bị từ chối',
-                sold: 'Đã bán'
+              const statusLabels: Record<string, string> = {
+                APPROVED: 'Đã duyệt',
+                PENDING_APPROVAL: 'Chờ duyệt',
+                REJECTED: 'Bị từ chối',
+                SOLD: 'Đã bán'
               };
+
+              const displayImage = listing.thumbnailUrl || (listing.images?.length > 0 ? listing.images[0] : '');
 
               return (
                 <div key={listing.id} className="bg-white rounded-lg shadow-sm overflow-hidden hover:shadow-md transition-shadow">
@@ -97,11 +181,16 @@ export default function MyListingsPage() {
                     {/* Image */}
                     <div className="md:col-span-2">
                       <div className="relative aspect-square rounded-lg overflow-hidden bg-gray-100">
-                        <img
-                          src={listing.images[0]}
-                          alt={listing.title}
-                          className="w-full h-full object-cover"
-                        />
+                        {displayImage ? (
+                          <img
+                            src={displayImage}
+                            alt={listing.title}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm">No Image</div>
+                        )}
+                        
                         {listing.isBoosted && (
                           <div className="absolute top-2 left-2 flex items-center gap-1 px-2 py-1 bg-gradient-to-r from-yellow-400 to-orange-500 text-white text-xs font-bold rounded-full">
                             <Zap className="w-3 h-3 fill-white" />
@@ -120,33 +209,33 @@ export default function MyListingsPage() {
                         {listing.title}
                       </Link>
                       <div className="flex flex-wrap gap-2 mb-3">
-                        <span className={`px-2 py-1 ${conditionInfo?.color} text-xs rounded-full`}>
-                          {conditionInfo?.label}
+                        <span className={`px-2 py-1 ${conditionInfo?.color || 'bg-gray-100'} text-xs rounded-full`}>
+                          {conditionInfo?.label || listing.condition || 'Không xác định'}
                         </span>
-                        <span className={`px-2 py-1 ${statusColors[listing.status]} text-xs rounded-full font-medium`}>
-                          {statusLabels[listing.status]}
+                        <span className={`px-2 py-1 ${statusColors[listing.status] || 'bg-gray-100'} text-xs rounded-full font-medium`}>
+                          {statusLabels[listing.status] || listing.status}
                         </span>
                       </div>
                       <div className="flex flex-wrap gap-2 text-xs text-gray-600">
-                        <span className="px-2 py-1 bg-gray-100 rounded">{listing.cpu}</span>
-                        <span className="px-2 py-1 bg-gray-100 rounded">{listing.ram}</span>
-                        <span className="px-2 py-1 bg-gray-100 rounded">{listing.storage}</span>
+                        <span className="px-2 py-1 bg-gray-100 rounded">{listing.cpu || 'N/A'}</span>
+                        <span className="px-2 py-1 bg-gray-100 rounded">{listing.ram || 'N/A'}</span>
+                        <span className="px-2 py-1 bg-gray-100 rounded">{listing.storage || 'N/A'}</span>
                       </div>
                     </div>
 
                     {/* Stats & Price */}
                     <div className="md:col-span-2">
                       <div className="text-xl font-bold text-red-600 mb-3">
-                        {listing.price.toLocaleString('vi-VN')} ₫
+                        {listing.price?.toLocaleString('vi-VN')} ₫
                       </div>
                       <div className="space-y-1 text-sm text-gray-600">
                         <div className="flex items-center gap-2">
                           <Eye className="w-4 h-4" />
-                          <span>{listing.viewsCount} lượt xem</span>
+                          <span>{listing.viewsCount || 0} lượt xem</span>
                         </div>
                         <div className="flex items-center gap-2">
                           <MessageSquare className="w-4 h-4" />
-                          <span>3 tin nhắn</span>
+                          <span>0 tin nhắn</span>
                         </div>
                       </div>
                     </div>
@@ -160,7 +249,7 @@ export default function MyListingsPage() {
                         <Edit className="w-4 h-4" />
                         <span className="text-sm">Sửa</span>
                       </Link>
-                      {!listing.isBoosted && listing.status === 'approved' && (
+                      {!listing.isBoosted && listing.status === 'APPROVED' && (
                         <Link
                           to="/pricing"
                           className="flex items-center justify-center gap-2 px-4 py-2 bg-gradient-to-r from-yellow-400 to-orange-500 text-white rounded-lg hover:from-yellow-500 hover:to-orange-600 transition-all"
@@ -169,7 +258,10 @@ export default function MyListingsPage() {
                           <span className="text-sm">Đẩy tin</span>
                         </Link>
                       )}
-                      <button className="flex items-center justify-center gap-2 px-4 py-2 border border-red-300 text-red-600 rounded-lg hover:bg-red-50 transition-colors">
+                      <button 
+                        onClick={() => handleDelete(listing.id) /* listing.id hoặc listingId tùy biến map của bạn */}
+                        className="flex items-center justify-center gap-2 px-4 py-2 border border-red-300 text-red-600 rounded-lg hover:bg-red-50 transition-colors"
+                      >
                         <Trash2 className="w-4 h-4" />
                         <span className="text-sm">Xóa</span>
                       </button>
@@ -180,6 +272,30 @@ export default function MyListingsPage() {
             })}
           </div>
         )}
+
+        {/* Nút Phân trang (Pagination) */}
+        {totalPages > 1 && (
+          <div className="flex justify-center items-center gap-4 mt-8">
+            <button 
+              onClick={() => setCurrentPage(prev => Math.max(0, prev - 1))}
+              disabled={currentPage === 0 || isLoading}
+              className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg disabled:opacity-50 disabled:bg-gray-100 hover:bg-gray-50 transition-colors font-medium"
+            >
+              Trang trước
+            </button>
+            <span className="text-gray-600 font-medium">
+              Trang {currentPage + 1} / {totalPages}
+            </span>
+            <button 
+              onClick={() => setCurrentPage(prev => Math.min(totalPages - 1, prev + 1))}
+              disabled={currentPage === totalPages - 1 || isLoading}
+              className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg disabled:opacity-50 disabled:bg-gray-100 hover:bg-gray-50 transition-colors font-medium"
+            >
+              Trang tiếp
+            </button>
+          </div>
+        )}
+
       </div>
     </div>
   );

@@ -1,0 +1,137 @@
+package com.example.backend.service;
+
+import com.example.backend.dto.ListingResponse;
+import com.example.backend.dto.ListingUpdateRequest;
+import com.example.backend.dto.UserListingDetailResponse;
+import com.example.backend.entity.Listing;
+import com.example.backend.entity.ListingImage;
+import com.example.backend.entity.ListingSpec;
+import com.example.backend.repository.BrandRepository;
+import com.example.backend.repository.CategoryRepository;
+import com.example.backend.repository.UserListingRepository;
+import jakarta.transaction.Transactional;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+
+@Service
+public class UserListingService {
+
+    @Autowired
+    private UserListingRepository userListingRepository;
+
+    public Page<ListingResponse> getMyListings(Long userId, int page, int size) {
+        // Tạo cấu hình phân trang
+        Pageable pageable = PageRequest.of(page, size);
+
+        // Lấy dữ liệu từ Repo
+        Page<Listing> listingsPage = userListingRepository.findBySellerIdOrderByCreatedAtDesc(userId, pageable);
+
+        // Tận dụng hàm fromEntity có sẵn để map toàn bộ Page<Listing> sang Page<ListingResponse>
+        return listingsPage.map(ListingResponse::fromEntity);
+    }
+
+    @Autowired
+    private CloudinaryService cloudinaryService;
+
+    @Autowired
+    private CategoryRepository categoryRepository; // Cần để lấy Category khi sửa
+
+    @Autowired
+    private BrandRepository brandRepository; // Cần để lấy Brand khi sửa
+
+    // ==========================================
+    // CHỨC NĂNG SỬA TIN
+    // ==========================================
+    @Transactional
+    public ListingResponse updateListing(Long listingId, ListingUpdateRequest request) throws Exception {
+        Listing listing = userListingRepository.findById(listingId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy tin đăng"));
+
+        // Xác thực quyền sở hữu
+        if (!listing.getSeller().getId().equals(request.getUserId())) {
+            throw new RuntimeException("Bạn không có quyền sửa tin đăng này");
+        }
+
+        // 1. Cập nhật thông tin cơ bản
+        listing.setTitle(request.getTitle());
+        listing.setPrice(request.getPrice());
+        listing.setDescription(request.getDescription());
+        listing.setLocation(request.getLocation());
+        listing.setContactPhone(request.getContactPhone());
+
+        // Cập nhật Danh mục và Hãng (nếu có thay đổi)
+        if (request.getCategoryId() != null) {
+            listing.setCategory(categoryRepository.findById(request.getCategoryId()).orElse(listing.getCategory()));
+        }
+        if (request.getBrandId() != null) {
+            listing.setBrand(brandRepository.findById(request.getBrandId()).orElse(listing.getBrand()));
+        }
+
+        // 2. Cập nhật thông số kỹ thuật (ListingSpec)
+        ListingSpec spec = listing.getSpec();
+        if (spec != null) {
+            spec.setModel(request.getModel());
+            spec.setCpu(request.getCpu());
+            spec.setRam(request.getRam());
+            spec.setStorage(request.getStorage());
+            spec.setGpu(request.getGpu());
+            spec.setScreen(request.getScreen());
+            spec.setLaptopCondition(request.getLaptopCondition());
+            // Cập nhật thêm battery, weight, color, warrantyInfo nếu cần...
+        }
+
+        // 3. Xử lý Hình ảnh
+        // Xóa những ảnh cũ KHÔNG nằm trong danh sách retainedImages
+        if (request.getRetainedImages() != null) {
+            listing.getImages().removeIf(img -> !request.getRetainedImages().contains(img.getImageUrl()));
+        } else {
+            listing.getImages().clear(); // Nếu mảng null, nghĩa là user đã xóa sạch ảnh cũ
+        }
+
+        // Upload và thêm ảnh mới (nếu có)
+        if (request.getImages() != null && !request.getImages().isEmpty()) {
+            for (var file : request.getImages()) {
+                String url = cloudinaryService.uploadImage(file);
+                ListingImage newImage = new ListingImage();
+                newImage.setListing(listing);
+                newImage.setImageUrl(url);
+                newImage.setIsThumbnail(listing.getImages().isEmpty()); // Ảnh đầu tiên làm thumbnail
+                listing.getImages().add(newImage);
+            }
+        }
+
+        // 4. Đặt lại trạng thái chờ duyệt (Tùy logic của bạn, thường sửa tin xong phải duyệt lại)
+        // listing.setStatus(ListingStatus.PENDING_APPROVAL);
+
+        Listing updatedListing = userListingRepository.save(listing);
+        return ListingResponse.fromEntity(updatedListing);
+    }
+
+    // ==========================================
+    // CHỨC NĂNG XÓA TIN
+    // ==========================================
+    @Transactional
+    public void deleteListing(Long listingId, Long userId) {
+        Listing listing = userListingRepository.findById(listingId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy tin đăng"));
+
+        if (!listing.getSeller().getId().equals(userId)) {
+            throw new RuntimeException("Bạn không có quyền xóa tin đăng này");
+        }
+
+        // Xóa tin (Do bạn đã set cascade = CascadeType.ALL, orphanRemoval = true ở Entity
+        // nên nó sẽ tự động xóa sạch dữ liệu trong bảng listing_images và listing_specs)
+        userListingRepository.delete(listing);
+    }
+
+    // Thêm hàm lấy chi tiết 1 tin đăng để phục vụ chức năng Edit
+    public UserListingDetailResponse getListingDetailForEdit(Long listingId) {
+        Listing listing = userListingRepository.findById(listingId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy tin đăng"));
+
+        return UserListingDetailResponse.fromEntity(listing);
+    }
+}
