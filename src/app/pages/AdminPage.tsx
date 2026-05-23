@@ -1,14 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { Check, X, Eye, Flag, Trash2, X as CloseIcon } from 'lucide-react';
+import { Check, X, Eye, Flag, Trash2, X as CloseIcon, LayoutDashboard, Users, FileText, AlertTriangle, Search, Ban, Unlock, LogOut } from 'lucide-react';
 import { adminService, ReportResponse } from '../../services/adminService';
-import { Listing } from '../../types';
+import { Listing, User } from '../../types';
 import { CONDITIONS } from '../../utils/constants';
+import { useNavigate } from 'react-router-dom';
 
 export default function AdminPage() {
-  const [activeTab, setActiveTab] = useState<'pending' | 'reported'>('pending');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'pending' | 'reported'>('dashboard');
   const [pendingListings, setPendingListings] = useState<Listing[]>([]);
   const [pendingReports, setPendingReports] = useState<ReportResponse[]>([]);
+  const [users, setUsers] = useState<any[]>([]);
+  const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
 
   // Modal State
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
@@ -16,7 +20,7 @@ export default function AdminPage() {
 
   // Get adminId from localStorage
   const adminIdStr = localStorage.getItem('userId');
-  const adminId = adminIdStr ? parseInt(adminIdStr, 10) : 1; 
+  const adminId = adminIdStr ? parseInt(adminIdStr, 10) : 1;
 
   useEffect(() => {
     fetchData();
@@ -25,10 +29,16 @@ export default function AdminPage() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      if (activeTab === 'pending') {
+      if (activeTab === 'dashboard') {
+        const data = await adminService.getStats();
+        setStats(data);
+      } else if (activeTab === 'users') {
+        const data = await adminService.getUsers(0, 50);
+        setUsers(data.content || []);
+      } else if (activeTab === 'pending') {
         const data = await adminService.getPendingListings();
         setPendingListings(data);
-      } else {
+      } else if (activeTab === 'reported') {
         const data = await adminService.getPendingReports();
         setPendingReports(data);
       }
@@ -87,6 +97,30 @@ export default function AdminPage() {
     }
   };
 
+  const handleBanUser = async (userId: number) => {
+    if (window.confirm('Bạn có chắc chắn muốn khóa tài khoản này?')) {
+      try {
+        await adminService.banUser(userId);
+        alert('Đã khóa tài khoản!');
+        fetchData(); // Refresh list
+      } catch (error) {
+        alert('Khóa tài khoản thất bại!');
+      }
+    }
+  };
+
+  const handleUnbanUser = async (userId: number) => {
+    if (window.confirm('Bạn có chắc chắn muốn mở khóa tài khoản này?')) {
+      try {
+        await adminService.unbanUser(userId);
+        alert('Đã mở khóa tài khoản!');
+        fetchData(); // Refresh list
+      } catch (error) {
+        alert('Mở khóa tài khoản thất bại!');
+      }
+    }
+  };
+
   const openListingDetail = async (listingId: string | number) => {
     try {
       setLoadingListing(true);
@@ -100,235 +134,306 @@ export default function AdminPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 py-8 relative">
-      <div className="max-w-7xl mx-auto px-4">
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Quản trị hệ thống</h1>
-          <p className="text-gray-600">Kiểm duyệt và quản lý tin đăng</p>
+    <div className="min-h-screen bg-gray-50 flex">
+      {/* Sidebar - Sử dụng gradient Xanh - Tím từ trang Profile */}
+      <div className="w-64 bg-gradient-to-b from-blue-600 via-indigo-600 to-purple-700 text-white flex flex-col shadow-xl flex-shrink-0 min-h-screen sticky top-0">
+        <div className="p-6 border-b border-white/10">
+          <h1 className="text-2xl font-bold tracking-wider">Admin<span className="font-light">Panel</span></h1>
+          <p className="text-blue-200 text-xs mt-1">C2C Marketplace</p>
         </div>
 
-        {/* Tabs */}
-        <div className="bg-white rounded-lg shadow-sm">
-          <div className="border-b">
-            <div className="flex">
-              <button
-                onClick={() => setActiveTab('pending')}
-                className={`px-6 py-3 font-medium border-b-2 transition-colors ${
-                  activeTab === 'pending'
-                    ? 'border-blue-600 text-blue-600'
-                    : 'border-transparent text-gray-600 hover:text-gray-900'
-                }`}
-              >
-                Chờ duyệt
-              </button>
-              <button
-                onClick={() => setActiveTab('reported')}
-                className={`px-6 py-3 font-medium border-b-2 transition-colors ${
-                  activeTab === 'reported'
-                    ? 'border-blue-600 text-blue-600'
-                    : 'border-transparent text-gray-600 hover:text-gray-900'
-                }`}
-              >
-                Tin bị báo cáo
-              </button>
-            </div>
-          </div>
+        <nav className="flex-1 p-4 space-y-2">
+          <button
+            onClick={() => setActiveTab('dashboard')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
+              activeTab === 'dashboard' ? 'bg-white/20 font-semibold shadow-inner' : 'hover:bg-white/10 text-blue-100'
+            }`}
+          >
+            <LayoutDashboard className="w-5 h-5" />
+            Tổng quan
+          </button>
+          
+          <button
+            onClick={() => setActiveTab('users')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
+              activeTab === 'users' ? 'bg-white/20 font-semibold shadow-inner' : 'hover:bg-white/10 text-blue-100'
+            }`}
+          >
+            <Users className="w-5 h-5" />
+            Người dùng
+          </button>
 
-          {/* Content */}
-          <div className="p-6">
-            {loading ? (
-              <div className="text-center py-12 text-gray-500">Đang tải dữ liệu...</div>
-            ) : (
-              <>
-                {activeTab === 'pending' && (
-                  <div className="space-y-4">
-                    {pendingListings.length === 0 ? (
-                      <div className="text-center py-12 text-gray-500">
-                        <div className="text-6xl mb-4">✅</div>
-                        <p>Không có tin đăng nào chờ duyệt</p>
-                      </div>
-                    ) : (
-                      pendingListings.map(listing => {
-                        const conditionInfo = CONDITIONS.find(c => c.value === listing.condition);
+          <button
+            onClick={() => setActiveTab('pending')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
+              activeTab === 'pending' ? 'bg-white/20 font-semibold shadow-inner' : 'hover:bg-white/10 text-blue-100'
+            }`}
+          >
+            <FileText className="w-5 h-5" />
+            Duyệt tin đăng
+          </button>
 
-                        return (
-                          <div key={listing.id} className="border rounded-lg p-4 hover:shadow-md transition-shadow">
-                            <div className="flex gap-4">
-                              {/* Image */}
-                              <div className="w-32 h-32 rounded-lg overflow-hidden bg-gray-100 flex-shrink-0">
-                                <img
-                                  src={listing.images && listing.images.length > 0 ? listing.images[0] : (listing.thumbnailUrl || 'https://placehold.co/150')}
-                                  alt={listing.title}
-                                  className="w-full h-full object-cover"
-                                />
-                              </div>
+          <button
+            onClick={() => setActiveTab('reported')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
+              activeTab === 'reported' ? 'bg-white/20 font-semibold shadow-inner' : 'hover:bg-white/10 text-blue-100'
+            }`}
+          >
+            <AlertTriangle className="w-5 h-5" />
+            Khiếu nại
+          </button>
+        </nav>
 
-                              {/* Info */}
-                              <div className="flex-1">
-                                <div className="flex items-start justify-between mb-2">
-                                  <div>
-                                    <h3 className="font-semibold text-gray-900 mb-1">{listing.title}</h3>
-                                    <div className="flex items-center gap-2 mb-2">
-                                      {conditionInfo && (
-                                        <span className={`px-2 py-1 ${conditionInfo.color} text-xs rounded-full`}>
-                                          {conditionInfo.label}
-                                        </span>
-                                      )}
-                                      <span className="text-sm text-gray-600">
-                                        {listing.brandName} {listing.model}
-                                      </span>
-                                    </div>
-                                  </div>
-                                  <div className="text-xl font-bold text-red-600">
-                                    {listing.price.toLocaleString('vi-VN')} ₫
-                                  </div>
-                                </div>
-
-                                <div className="flex flex-wrap gap-2 mb-3 text-xs">
-                                  <span className="px-2 py-1 bg-gray-100 rounded">{listing.cpu}</span>
-                                  <span className="px-2 py-1 bg-gray-100 rounded">{listing.ram}</span>
-                                  <span className="px-2 py-1 bg-gray-100 rounded">{listing.storage}</span>
-                                </div>
-
-                                <p className="text-sm text-gray-700 line-clamp-2 mb-3">
-                                  {listing.description}
-                                </p>
-
-                                <div className="flex items-center gap-2 text-sm text-gray-600 mb-4">
-                                  <span>{listing.seller?.fullName}</span>
-                                  <span>•</span>
-                                  <span>{listing.location}</span>
-                                  <span>•</span>
-                                  <span>{listing.contactPhone}</span>
-                                </div>
-
-                                <div className="flex gap-2">
-                                  <button
-                                    onClick={() => handleApprove(listing.id)}
-                                    className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
-                                  >
-                                    <Check className="w-4 h-4" />
-                                    Duyệt
-                                  </button>
-                                  <button
-                                    onClick={() => handleReject(listing.id)}
-                                    className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
-                                  >
-                                    <X className="w-4 h-4" />
-                                    Từ chối
-                                  </button>
-                                  <button
-                                    onClick={() => {
-                                      setSelectedListing(listing);
-                                    }}
-                                    className="flex items-center gap-2 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
-                                  >
-                                    <Eye className="w-4 h-4" />
-                                    Xem chi tiết
-                                  </button>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })
-                    )}
-                  </div>
-                )}
-
-                {activeTab === 'reported' && (
-                  <div className="space-y-4">
-                    {pendingReports.length === 0 ? (
-                      <div className="text-center py-12 text-gray-500">
-                        <div className="text-6xl mb-4">🎉</div>
-                        <p>Không có báo cáo nào chờ xử lý</p>
-                      </div>
-                    ) : (
-                      pendingReports.map(report => (
-                        <div key={report.id} className="border border-red-200 rounded-lg p-4 bg-red-50">
-                          <div className="flex items-start gap-3 mb-3">
-                            <Flag className="w-5 h-5 text-red-600 mt-0.5" />
-                            <div className="flex-1">
-                              <h3 className="font-semibold text-gray-900 mb-1">
-                                {report.listingTitle} - Bị báo cáo
-                              </h3>
-                              <p className="text-sm text-gray-700 mb-2">
-                                <strong>Lý do:</strong> {report.reason}
-                              </p>
-                              {report.description && (
-                                <p className="text-sm text-gray-700 mb-2">
-                                  <strong>Mô tả:</strong> {report.description}
-                                </p>
-                              )}
-                              <p className="text-sm text-gray-600">
-                                <strong>Người báo cáo:</strong> {report.reporterName} • {new Date(report.createdAt).toLocaleString('vi-VN')}
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex gap-2 ml-8">
-                            <button
-                              onClick={() => handleResolveReport(report.id)}
-                              className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                              Xóa tin đăng
-                            </button>
-                            <button
-                              onClick={() => handleDismissReport(report.id)}
-                              className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
-                            >
-                              Bỏ qua báo cáo
-                            </button>
-                            <button
-                              onClick={() => openListingDetail(report.listingId)}
-                              disabled={loadingListing}
-                              className="flex items-center gap-2 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50"
-                            >
-                              <Eye className="w-4 h-4" />
-                              Xem tin đăng
-                            </button>
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                )}
-              </>
-            )}
-          </div>
+        <div className="p-4 border-t border-white/10">
+          <button onClick={() => navigate('/')} className="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-white/10 text-blue-100 transition-all">
+            <LogOut className="w-5 h-5" />
+            Về trang chủ
+          </button>
         </div>
       </div>
 
-      {/* Listing Detail Modal */}
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-h-screen overflow-hidden">
+        {/* Top Header */}
+        <header className="bg-white border-b border-gray-200 h-16 flex items-center px-8 shadow-sm">
+          <h2 className="text-xl font-semibold text-gray-800">
+            {activeTab === 'dashboard' && 'Tổng quan hệ thống'}
+            {activeTab === 'users' && 'Quản lý người dùng'}
+            {activeTab === 'pending' && 'Kiểm duyệt tin đăng'}
+            {activeTab === 'reported' && 'Xử lý khiếu nại'}
+          </h2>
+        </header>
+
+        {/* Content Body */}
+        <main className="flex-1 p-8 overflow-y-auto">
+          {loading ? (
+            <div className="flex items-center justify-center h-full">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+            </div>
+          ) : (
+            <div className="w-full max-w-7xl mx-auto space-y-6">
+              
+              {/* DASHBOARD VIEW */}
+              {activeTab === 'dashboard' && stats && (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                  <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex items-center gap-4">
+                    <div className="w-14 h-14 rounded-full bg-blue-50 flex items-center justify-center">
+                      <Users className="w-7 h-7 text-blue-600" />
+                    </div>
+                    <div>
+                      <p className="text-gray-500 text-sm font-medium">Tổng người dùng</p>
+                      <h3 className="text-3xl font-bold text-gray-900">{stats.totalUsers || 0}</h3>
+                    </div>
+                  </div>
+                  
+                  <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex items-center gap-4">
+                    <div className="w-14 h-14 rounded-full bg-green-50 flex items-center justify-center">
+                      <Check className="w-7 h-7 text-green-600" />
+                    </div>
+                    <div>
+                      <p className="text-gray-500 text-sm font-medium">Tin đang hoạt động</p>
+                      <h3 className="text-3xl font-bold text-gray-900">{stats.activeListings || 0}</h3>
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex items-center gap-4">
+                    <div className="w-14 h-14 rounded-full bg-orange-50 flex items-center justify-center">
+                      <FileText className="w-7 h-7 text-orange-600" />
+                    </div>
+                    <div>
+                      <p className="text-gray-500 text-sm font-medium">Tin chờ duyệt</p>
+                      <h3 className="text-3xl font-bold text-gray-900">{stats.pendingListings || 0}</h3>
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex items-center gap-4">
+                    <div className="w-14 h-14 rounded-full bg-red-50 flex items-center justify-center">
+                      <AlertTriangle className="w-7 h-7 text-red-600" />
+                    </div>
+                    <div>
+                      <p className="text-gray-500 text-sm font-medium">Khiếu nại chờ xử lý</p>
+                      <h3 className="text-3xl font-bold text-gray-900">{stats.pendingReports || 0}</h3>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* USERS VIEW */}
+              {activeTab === 'users' && (
+                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                  <div className="p-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+                    <h3 className="font-semibold text-gray-800">Danh sách tài khoản</h3>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-gray-50 text-gray-500 text-sm border-b border-gray-200">
+                          <th className="p-4 font-medium">ID</th>
+                          <th className="p-4 font-medium">Tên hiển thị</th>
+                          <th className="p-4 font-medium">Email / SĐT</th>
+                          <th className="p-4 font-medium">Trạng thái</th>
+                          <th className="p-4 font-medium">Hành động</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {users.map(u => (
+                          <tr key={u.id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
+                            <td className="p-4 text-gray-600">#{u.id}</td>
+                            <td className="p-4 font-medium text-gray-900">{u.fullName}</td>
+                            <td className="p-4 text-gray-600">
+                              <div>{u.email}</div>
+                              <div className="text-xs text-gray-400">{u.phone || 'Chưa có SĐT'}</div>
+                            </td>
+                            <td className="p-4">
+                              <span className={`px-3 py-1 rounded-full text-xs font-medium ${u.active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                                {u.active ? 'Hoạt động' : 'Đã khóa'}
+                              </span>
+                            </td>
+                            <td className="p-4">
+                              {u.active ? (
+                                <button onClick={() => handleBanUser(u.id)} className="flex items-center gap-1 px-3 py-1.5 bg-red-50 text-red-600 rounded hover:bg-red-100 transition-colors text-sm font-medium">
+                                  <Ban className="w-4 h-4" /> Khóa
+                                </button>
+                              ) : (
+                                <button onClick={() => handleUnbanUser(u.id)} className="flex items-center gap-1 px-3 py-1.5 bg-green-50 text-green-600 rounded hover:bg-green-100 transition-colors text-sm font-medium">
+                                  <Unlock className="w-4 h-4" /> Mở khóa
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* LISTINGS PENDING VIEW (Old code refactored) */}
+              {activeTab === 'pending' && (
+                <div className="space-y-4">
+                  {pendingListings.length === 0 ? (
+                    <div className="bg-white rounded-2xl p-12 text-center shadow-sm border border-gray-100">
+                      <div className="w-20 h-20 bg-green-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <Check className="w-10 h-10 text-green-500" />
+                      </div>
+                      <h3 className="text-xl font-bold text-gray-900 mb-2">Đã duyệt hết tin!</h3>
+                      <p className="text-gray-500">Không có tin đăng nào đang chờ duyệt lúc này.</p>
+                    </div>
+                  ) : (
+                    pendingListings.map(listing => {
+                      const conditionInfo = CONDITIONS.find(c => c.value === listing.condition);
+                      return (
+                        <div key={listing.id} className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow">
+                          <div className="flex gap-6">
+                            <div className="w-40 h-40 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
+                              <img src={listing.images && listing.images.length > 0 ? listing.images[0] : (listing.thumbnailUrl || 'https://placehold.co/150')} alt={listing.title} className="w-full h-full object-cover" />
+                            </div>
+                            <div className="flex-1">
+                              <div className="flex items-start justify-between mb-2">
+                                <div>
+                                  <h3 className="text-lg font-bold text-gray-900 mb-1">{listing.title}</h3>
+                                  <div className="flex items-center gap-2 mb-3">
+                                    {conditionInfo && <span className={`px-3 py-1 ${conditionInfo.color} text-xs rounded-full font-medium`}>{conditionInfo.label}</span>}
+                                    <span className="text-sm text-gray-500">{listing.brandName} • {listing.model}</span>
+                                  </div>
+                                </div>
+                                <div className="text-2xl font-bold text-red-600">{listing.price.toLocaleString('vi-VN')} ₫</div>
+                              </div>
+                              <p className="text-sm text-gray-600 line-clamp-2 mb-4 bg-gray-50 p-3 rounded-lg border border-gray-100">{listing.description}</p>
+                              
+                              <div className="flex gap-3">
+                                <button onClick={() => handleApprove(listing.id)} className="flex items-center gap-2 px-5 py-2.5 bg-green-600 text-white rounded-xl hover:bg-green-700 transition-colors font-medium">
+                                  <Check className="w-5 h-5" /> Duyệt tin
+                                </button>
+                                <button onClick={() => handleReject(listing.id)} className="flex items-center gap-2 px-5 py-2.5 bg-red-50 text-red-600 rounded-xl hover:bg-red-100 transition-colors font-medium">
+                                  <X className="w-5 h-5" /> Từ chối
+                                </button>
+                                <button onClick={() => openListingDetail(listing.id)} className="flex items-center gap-2 px-5 py-2.5 border border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 transition-colors font-medium ml-auto">
+                                  <Eye className="w-5 h-5" /> Xem chi tiết
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+
+              {/* REPORTED VIEW */}
+              {activeTab === 'reported' && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {pendingReports.length === 0 ? (
+                    <div className="col-span-full bg-white rounded-2xl p-12 text-center shadow-sm border border-gray-100">
+                      <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <span className="text-4xl">🎉</span>
+                      </div>
+                      <h3 className="text-xl font-bold text-gray-900 mb-2">Hệ thống an toàn!</h3>
+                      <p className="text-gray-500">Không có báo cáo nào đang chờ xử lý.</p>
+                    </div>
+                  ) : (
+                    pendingReports.map(report => (
+                      <div key={report.id} className="bg-white border border-red-100 rounded-2xl p-6 shadow-sm relative overflow-hidden">
+                        <div className="absolute top-0 left-0 w-1 h-full bg-red-500"></div>
+                        <div className="flex items-start gap-4 mb-4">
+                          <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center flex-shrink-0">
+                            <Flag className="w-5 h-5 text-red-600" />
+                          </div>
+                          <div>
+                            <h3 className="font-bold text-gray-900 leading-tight">Tin: {report.listingTitle}</h3>
+                            <p className="text-sm text-gray-500 mt-1">Người báo cáo: <span className="font-medium text-gray-700">{report.reporterName}</span> • {new Date(report.createdAt).toLocaleDateString('vi-VN')}</p>
+                          </div>
+                        </div>
+                        
+                        <div className="bg-red-50 rounded-xl p-4 mb-6 border border-red-100">
+                          <p className="text-sm font-semibold text-red-800 mb-1">Lý do: {report.reason}</p>
+                          {report.description && <p className="text-sm text-red-600/80 mt-2 italic">"{report.description}"</p>}
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                          <button onClick={() => handleResolveReport(report.id)} className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm font-medium">
+                            <Trash2 className="w-4 h-4" /> Gỡ tin
+                          </button>
+                          <button onClick={() => handleDismissReport(report.id)} className="flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors text-sm font-medium">
+                            Bỏ qua sai phạm
+                          </button>
+                          <button onClick={() => openListingDetail(report.listingId)} disabled={loadingListing} className="flex items-center gap-2 px-4 py-2 border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium ml-auto">
+                            <Eye className="w-4 h-4" /> Xem tin
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* Listing Detail Modal - Giữ nguyên layout cũ nhưng bo góc tròn hơn */}
       {selectedListing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-white border-b border-gray-100 p-4 flex items-center justify-between z-10">
-              <h2 className="text-xl font-bold text-gray-900">Chi tiết tin đăng</h2>
-              <button 
-                onClick={() => setSelectedListing(null)}
-                className="p-2 hover:bg-gray-100 rounded-full transition-colors"
-              >
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-white/80 backdrop-blur-md border-b border-gray-100 p-6 flex items-center justify-between z-10">
+              <h2 className="text-2xl font-bold text-gray-900">Chi tiết tin đăng</h2>
+              <button onClick={() => setSelectedListing(null)} className="p-2 hover:bg-gray-100 rounded-full transition-colors">
                 <CloseIcon className="w-6 h-6 text-gray-500" />
               </button>
             </div>
             
-            <div className="p-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                {/* Left: Images */}
+            {/* Modal Body */}
+            <div className="p-8">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
                 <div className="space-y-4">
-                  <div className="aspect-square rounded-xl overflow-hidden bg-gray-100">
-                    <img 
-                      src={selectedListing.images && selectedListing.images.length > 0 ? selectedListing.images[0] : (selectedListing.thumbnailUrl || 'https://placehold.co/400')} 
-                      alt="Thumbnail" 
-                      className="w-full h-full object-cover"
-                    />
+                  <div className="aspect-square rounded-2xl overflow-hidden bg-gray-100 border border-gray-200">
+                    <img src={selectedListing.images && selectedListing.images.length > 0 ? selectedListing.images[0] : (selectedListing.thumbnailUrl || 'https://placehold.co/400')} alt="Thumbnail" className="w-full h-full object-cover" />
                   </div>
                   {selectedListing.images && selectedListing.images.length > 1 && (
-                    <div className="grid grid-cols-4 gap-2">
+                    <div className="grid grid-cols-4 gap-3">
                       {selectedListing.images.slice(1).map((img, idx) => (
-                        <div key={idx} className="aspect-square rounded-lg overflow-hidden bg-gray-100">
+                        <div key={idx} className="aspect-square rounded-xl overflow-hidden bg-gray-100 border border-gray-200">
                           <img src={img} className="w-full h-full object-cover" alt="Gallery item" />
                         </div>
                       ))}
@@ -336,77 +441,43 @@ export default function AdminPage() {
                   )}
                 </div>
 
-                {/* Right: Info */}
                 <div>
-                  <h3 className="text-2xl font-bold text-gray-900 mb-2">{selectedListing.title}</h3>
-                  <div className="text-3xl font-bold text-red-600 mb-6">
-                    {selectedListing.price.toLocaleString('vi-VN')} ₫
-                  </div>
+                  <h3 className="text-3xl font-bold text-gray-900 mb-3">{selectedListing.title}</h3>
+                  <div className="text-4xl font-bold text-red-600 mb-8">{selectedListing.price.toLocaleString('vi-VN')} ₫</div>
 
-                  <div className="space-y-4 mb-8">
-                    <div className="grid grid-cols-2 gap-y-3 text-sm">
+                  <div className="bg-gray-50 rounded-2xl p-6 mb-8 border border-gray-100">
+                    <div className="grid grid-cols-2 gap-y-4 text-sm">
                       <div className="text-gray-500">Thương hiệu</div>
-                      <div className="font-medium text-gray-900">{selectedListing.brandName}</div>
-                      
+                      <div className="font-semibold text-gray-900">{selectedListing.brandName}</div>
                       <div className="text-gray-500">Tình trạng</div>
-                      <div className="font-medium text-gray-900">
-                        {CONDITIONS.find(c => c.value === selectedListing.condition)?.label || selectedListing.condition}
-                      </div>
-
+                      <div className="font-semibold text-gray-900">{CONDITIONS.find(c => c.value === selectedListing.condition)?.label || selectedListing.condition}</div>
                       <div className="text-gray-500">CPU</div>
-                      <div className="font-medium text-gray-900">{selectedListing.cpu}</div>
-
+                      <div className="font-semibold text-gray-900">{selectedListing.cpu}</div>
                       <div className="text-gray-500">RAM</div>
-                      <div className="font-medium text-gray-900">{selectedListing.ram}</div>
-
+                      <div className="font-semibold text-gray-900">{selectedListing.ram}</div>
                       <div className="text-gray-500">Ổ cứng</div>
-                      <div className="font-medium text-gray-900">{selectedListing.storage}</div>
+                      <div className="font-semibold text-gray-900">{selectedListing.storage}</div>
                     </div>
                   </div>
 
                   <div className="mb-8">
-                    <h4 className="font-semibold text-gray-900 mb-2">Mô tả chi tiết</h4>
-                    <p className="text-gray-700 whitespace-pre-wrap text-sm leading-relaxed bg-gray-50 p-4 rounded-xl">
-                      {selectedListing.description}
-                    </p>
+                    <h4 className="font-bold text-gray-900 mb-3">Mô tả chi tiết</h4>
+                    <p className="text-gray-700 whitespace-pre-wrap text-sm leading-relaxed">{selectedListing.description}</p>
                   </div>
 
                   <div className="border-t border-gray-100 pt-6">
-                    <h4 className="font-semibold text-gray-900 mb-4">Thông tin người bán</h4>
-                    <div className="flex items-center gap-4 mb-4">
-                      <div className="w-12 h-12 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center font-bold text-lg">
+                    <h4 className="font-bold text-gray-900 mb-4">Người bán</h4>
+                    <div className="flex items-center gap-4">
+                      <div className="w-14 h-14 bg-gradient-to-tr from-blue-500 to-purple-600 text-white rounded-full flex items-center justify-center font-bold text-xl shadow-md">
                         {selectedListing.seller?.fullName?.charAt(0) || 'U'}
                       </div>
                       <div>
-                        <div className="font-medium text-gray-900">{selectedListing.seller?.fullName}</div>
-                        <div className="text-sm text-gray-500">SĐT: {selectedListing.contactPhone}</div>
-                        <div className="text-sm text-gray-500">Khu vực: {selectedListing.location}</div>
+                        <div className="font-bold text-gray-900">{selectedListing.seller?.fullName}</div>
+                        <div className="text-sm text-gray-500">{selectedListing.contactPhone}</div>
+                        <div className="text-sm text-gray-500">{selectedListing.location}</div>
                       </div>
                     </div>
                   </div>
-                  
-                  {activeTab === 'pending' && (
-                    <div className="flex gap-4 mt-8">
-                      <button
-                        onClick={() => {
-                          handleApprove(selectedListing.id);
-                          setSelectedListing(null);
-                        }}
-                        className="flex-1 bg-green-600 text-white font-medium py-3 rounded-xl hover:bg-green-700 transition-colors"
-                      >
-                        Duyệt tin này
-                      </button>
-                      <button
-                        onClick={() => {
-                          handleReject(selectedListing.id);
-                          setSelectedListing(null);
-                        }}
-                        className="flex-1 bg-red-600 text-white font-medium py-3 rounded-xl hover:bg-red-700 transition-colors"
-                      >
-                        Từ chối tin này
-                      </button>
-                    </div>
-                  )}
                 </div>
               </div>
             </div>

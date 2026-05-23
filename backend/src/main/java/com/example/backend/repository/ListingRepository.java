@@ -16,4 +16,6 @@ public interface ListingRepository extends JpaRepository<Listing, Long>, JpaSpec
     Optional<Listing> findByIdAndStatus(Long id, ListingStatus status);
 
     Page<Listing> findBySellerId(Long sellerId, Pageable pageable);
+
+    long countByStatus(ListingStatus status);
 }
