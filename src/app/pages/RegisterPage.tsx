@@ -12,6 +12,7 @@ import {
 
 import { Link, useNavigate } from 'react-router-dom';
 import { registerUser } from '../../services/authService';
+import GoogleSignInButton from '../components/ui/GoogleSignInButton';
 
 export default function RegisterPage() {
 
@@ -332,6 +333,14 @@ export default function RegisterPage() {
                 <ArrowRight className="w-5 h-5" />
               </button>
             </form>
+
+            <div className="my-4 flex items-center gap-3">
+              <div className="flex-1 h-px bg-gray-200" />
+              <div className="text-sm text-gray-400">hoặc</div>
+              <div className="flex-1 h-px bg-gray-200" />
+            </div>
+
+            <GoogleSignInButton mode="register" />
 
             <p className="text-center text-gray-500 mt-8">
               Đã có tài khoản?{' '}
