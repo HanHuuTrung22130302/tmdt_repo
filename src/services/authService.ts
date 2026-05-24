@@ -95,3 +95,24 @@ export const logout = () => {
   localStorage.removeItem('userId');
   localStorage.removeItem('userEmail');
 };
+
+export interface GoogleLoginResponse {
+  id: number;
+  fullName: string;
+  email: string;
+  avatar?: string;
+  jwtToken?: string;
+  message?: string;
+  success?: boolean;
+  isNewUser?: boolean;
+}
+
+export const googleLogin = async (token: string) => {
+  const response = await axios.post(`${API_URL}/google-login`, { token });
+  return response.data as GoogleLoginResponse;
+};
+
+export const googleRegister = async (token: string) => {
+  const response = await axios.post(`${API_URL}/google-register`, { token });
+  return response.data as GoogleLoginResponse;
+};
