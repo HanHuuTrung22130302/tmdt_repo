@@ -8,4 +8,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ListingReportRepository extends JpaRepository<ListingReport, Long> {
     Page<ListingReport> findByStatus(ReportStatus status, Pageable pageable);
+
+    long countByStatus(ReportStatus status);
 }

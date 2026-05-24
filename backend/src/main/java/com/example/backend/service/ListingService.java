@@ -7,6 +7,7 @@ import com.example.backend.enums.ListingStatus;
 import com.example.backend.repository.BrandRepository;
 import com.example.backend.repository.CategoryRepository;
 import com.example.backend.repository.ListingRepository;
+import com.example.backend.repository.NotificationRepository;
 import com.example.backend.repository.UserRepository;
 import com.example.backend.specification.ListingSpecification;
 import jakarta.transaction.Transactional;
@@ -33,6 +34,7 @@ public class ListingService {
     private final CategoryRepository categoryRepository;
     private final BrandRepository brandRepository;
     private final CloudinaryService cloudinaryService;
+    private final NotificationRepository notificationRepository;
 
     @Transactional
     public ListingResponse createListing(ListingCreateRequest request) throws IOException {
@@ -153,6 +155,15 @@ public class ListingService {
         listing.setApprovedAt(LocalDateTime.now());
         listing.setRejectionReason(null);
 
+        Notification notification = Notification.builder()
+                .user(listing.getSeller())
+                .message("Bài đăng đã được duyệt")
+                .type("SUCCESS")
+                .isRead(false)
+                .createdAt(LocalDateTime.now())
+                .build();
+        notificationRepository.save(notification);
+
         return ListingResponse.fromEntity(listing);
     }
 
@@ -168,6 +179,15 @@ public class ListingService {
         listing.setApprovedBy(admin);
         listing.setApprovedAt(LocalDateTime.now());
         listing.setRejectionReason(reason);
+
+        Notification notification = Notification.builder()
+                .user(listing.getSeller())
+                .message("Bài đăng không được duyệt vì " + reason)
+                .type("DANGER")
+                .isRead(false)
+                .createdAt(LocalDateTime.now())
+                .build();
+        notificationRepository.save(notification);
 
         return ListingResponse.fromEntity(listing);
     }

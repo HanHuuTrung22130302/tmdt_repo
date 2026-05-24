@@ -65,5 +65,34 @@ export const adminService = {
     });
     if (!response.ok) throw new Error('Failed to dismiss report');
     return response.text();
+  },
+
+  getUsers: async (page = 0, size = 20, search = '') => {
+    const url = new URL(`${API_BASE_URL}/users`);
+    url.searchParams.append('page', page.toString());
+    url.searchParams.append('size', size.toString());
+    if (search) url.searchParams.append('search', search);
+    const response = await fetch(url.toString());
+    if (!response.ok) throw new Error('Failed to fetch users');
+    const data = await response.json();
+    return data; // contains content, totalPages, etc.
+  },
+
+  banUser: async (userId: number) => {
+    const response = await fetch(`${API_BASE_URL}/users/${userId}/ban`, { method: 'PUT' });
+    if (!response.ok) throw new Error('Failed to ban user');
+    return response.json();
+  },
+
+  unbanUser: async (userId: number) => {
+    const response = await fetch(`${API_BASE_URL}/users/${userId}/unban`, { method: 'PUT' });
+    if (!response.ok) throw new Error('Failed to unban user');
+    return response.json();
+  },
+
+  getStats: async () => {
+    const response = await fetch(`${API_BASE_URL}/stats`);
+    if (!response.ok) throw new Error('Failed to fetch stats');
+    return response.json();
   }
 };

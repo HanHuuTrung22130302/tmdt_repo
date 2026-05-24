@@ -9,10 +9,12 @@ import {
   Package,
   Heart,
   MessageCircle,
-  Star
+  Star,
+  Bell
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useNavigate } from 'react-router';
+import { notificationService, Notification } from '../../services/notificationService';
 
 interface UserStats {
   totalListings: number;
@@ -35,6 +37,7 @@ export default function ProfilePage() {
 
   // 🚀 STATE MỚI: Lưu thông tin cập nhật tức thời
   const [freshUser, setFreshUser] = useState(user);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
 
   useEffect(() => {
     if (!isAuthenticated || !user) {
@@ -94,6 +97,13 @@ export default function ProfilePage() {
     // Kích hoạt gọi API
     fetchFreshUserData();
     fetchUserStats();
+
+    // Lấy thông báo
+    if (user?.id) {
+      notificationService.getUserNotifications(user.id)
+        .then(data => setNotifications(data))
+        .catch(err => console.error("Error fetching notifications", err));
+    }
   }, [user, isAuthenticated, navigate]);
 
   if (!isAuthenticated || !user || !freshUser) {
@@ -367,50 +377,26 @@ export default function ProfilePage() {
 
               <div className="space-y-5">
 
-                <div className="flex items-start gap-4 p-4 rounded-2xl bg-gray-50">
-
-                  <div className="w-3 h-3 rounded-full bg-blue-500 mt-2" />
-
-                  <div>
-                    <p className="font-medium text-gray-900">
-                      Đăng tin mới
-                    </p>
-
-                    <p className="text-gray-500 text-sm mt-1">
-                      MacBook Pro M3 Pro 14 inch
-                    </p>
+                {notifications.length > 0 ? notifications.map(notification => (
+                  <div key={notification.id} className="flex items-start gap-4 p-4 rounded-2xl bg-gray-50">
+                    <div className={`w-3 h-3 rounded-full mt-2 flex-shrink-0 ${notification.type === 'SUCCESS' ? 'bg-green-500' : notification.type === 'DANGER' ? 'bg-red-500' : 'bg-blue-500'}`} />
+                    <div>
+                      <p className="font-medium text-gray-900">
+                        {notification.type === 'SUCCESS' ? 'Bài đăng đã được duyệt' : notification.type === 'DANGER' ? 'Từ chối tin đăng' : 'Thông báo'}
+                      </p>
+                      <p className="text-gray-500 text-sm mt-1">
+                        {notification.message}
+                      </p>
+                      <p className="text-xs text-gray-400 mt-1">
+                        {new Date(notification.createdAt).toLocaleString('vi-VN')}
+                      </p>
+                    </div>
                   </div>
-                </div>
-
-                <div className="flex items-start gap-4 p-4 rounded-2xl bg-gray-50">
-
-                  <div className="w-3 h-3 rounded-full bg-green-500 mt-2" />
-
-                  <div>
-                    <p className="font-medium text-gray-900">
-                      Hoàn thành giao dịch
-                    </p>
-
-                    <p className="text-gray-500 text-sm mt-1">
-                      Dell XPS 15 9520
-                    </p>
+                )) : (
+                  <div className="text-center py-6 text-gray-500">
+                    Chưa có hoạt động nào gần đây
                   </div>
-                </div>
-
-                <div className="flex items-start gap-4 p-4 rounded-2xl bg-gray-50">
-
-                  <div className="w-3 h-3 rounded-full bg-purple-500 mt-2" />
-
-                  <div>
-                    <p className="font-medium text-gray-900">
-                      Nhận đánh giá 5 sao
-                    </p>
-
-                    <p className="text-gray-500 text-sm mt-1">
-                      Từ người mua tại Hà Nội
-                    </p>
-                  </div>
-                </div>
+                )}
               </div>
             </div>
           </div>

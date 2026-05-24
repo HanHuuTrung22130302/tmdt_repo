@@ -6,6 +6,7 @@ export interface User {
   avatar?: string;
   address: string;
   role: 'user' | 'admin';
+  active: boolean;
   createdAt: Date;
 }
 

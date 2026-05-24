@@ -2,8 +2,10 @@ package com.example.backend.controller;
 
 import com.example.backend.dto.ListingResponse;
 import com.example.backend.dto.ReportResponse;
+import com.example.backend.entity.User;
 import com.example.backend.service.ListingService;
 import com.example.backend.service.ReportService;
+import com.example.backend.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -18,6 +20,7 @@ public class AdminController {
 
     private final ListingService listingService;
     private final ReportService reportService;
+    private final UserService userService;
 
     // Lấy chi tiết một tin bất kể trạng thái (Dành cho Admin)
     @GetMapping("/listings/{id}")
@@ -80,5 +83,31 @@ public class AdminController {
     ) {
         reportService.dismissReport(id, adminId);
         return ResponseEntity.ok("Report dismissed.");
+    }
+
+    // --- QUẢN LÝ USER & STATS ---
+
+    @GetMapping("/users")
+    public ResponseEntity<Page<User>> getUsers(
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        return ResponseEntity.ok(userService.getUsers(search, PageRequest.of(page, size)));
+    }
+
+    @PutMapping("/users/{id}/ban")
+    public ResponseEntity<User> banUser(@PathVariable Long id) {
+        return ResponseEntity.ok(userService.banUser(id));
+    }
+
+    @PutMapping("/users/{id}/unban")
+    public ResponseEntity<User> unbanUser(@PathVariable Long id) {
+        return ResponseEntity.ok(userService.unbanUser(id));
+    }
+
+    @GetMapping("/stats")
+    public ResponseEntity<java.util.Map<String, Object>> getDashboardStats() {
+        return ResponseEntity.ok(userService.getDashboardStats());
     }
 }
