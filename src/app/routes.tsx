@@ -15,6 +15,7 @@ import ProfilePage from './pages/ProfilePage';
 import EditProfilePage from './pages/EditprofilePage';
 import HowItWorksPage from './pages/HowItWorksPage';
 import React from 'react';
+import EditListingPage from './pages/EditListingPage';
 
 export const router = createBrowserRouter([
   {
@@ -55,7 +56,7 @@ export const router = createBrowserRouter([
       },
       {
         path: 'edit-listing/:id',
-        element: <CreateListingPage />
+        element: <EditListingPage />
       },
       {
         path: 'admin',
