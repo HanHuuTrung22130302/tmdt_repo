@@ -13,4 +13,9 @@ public class AuthResponse {
     private String email;
     private String message;
     private boolean success;
+    private String phone;
+    private String address;
+    private String avatar;
+    private double balance;
+    private String role;
 }
