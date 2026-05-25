@@ -45,6 +45,14 @@ public class User {
     @Builder.Default
     private LocalDateTime createdAt = LocalDateTime.now();
 
+    // OAuth fields
+    private String googleId;
+    
+    @Builder.Default
+    private String loginProvider = "local"; // local, google, facebook, etc.
+    
+    private LocalDateTime lastLoginAt;
+
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
     }

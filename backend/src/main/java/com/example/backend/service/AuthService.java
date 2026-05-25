@@ -5,6 +5,7 @@ import com.example.backend.dto.RegisterRequest;
 import com.example.backend.dto.AuthResponse;
 import com.example.backend.entity.User;
 import com.example.backend.repository.UserRepository;
+import com.example.backend.dto.UserUpdateRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,18 +20,11 @@ public class AuthService {
     private final BCryptPasswordEncoder passwordEncoder;
 
     public ResponseEntity<?> registerUser(RegisterRequest request) {
-        System.out.println("=== REGISTER REQUEST ===");
-        System.out.println("Email: " + request.getEmail());
-        System.out.println("FullName: " + request.getFullName());
 
         if (userRepository.findByEmail(request.getEmail()).isPresent()) {
             System.out.println("Email already exists!");
             return ResponseEntity.badRequest().body(new AuthResponse(
-                    null,
-                    null,
-                    request.getEmail(),
-                    "Email already exists",
-                    false
+                    null, null, request.getEmail(), "Email already exists", false, null, null, null, 0.0, null
             ));
         }
 
@@ -57,101 +51,59 @@ public class AuthService {
                     savedUser.getFullName(),
                     savedUser.getEmail(),
                     "Register success",
-                    true
+                    true,
+                    savedUser.getPhone(),
+                    savedUser.getAddress(),
+                    savedUser.getAvatar(),
+                    0.0,
+                    savedUser.getRole()
             ));
         } catch (Exception e) {
             System.err.println("Register error: " + e.getMessage());
             e.printStackTrace();
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new AuthResponse(null, null, null, "Register failed: " + e.getMessage(), false));
+                    .body(new AuthResponse(null, null, null, "Register failed: " + e.getMessage(), false, null, null, null, 0.0, null));
         }
     }
 
     public ResponseEntity<?> loginUser(LoginRequest request) {
         System.out.println("=== LOGIN REQUEST ===");
         System.out.println("Email: " + request.getEmail());
-        System.out.println("Password: " + request.getPassword());
-
+        System.out.println("Role: " + request.getRole());
         var userOpt = userRepository.findByEmail(request.getEmail());
 
         if (userOpt.isEmpty()) {
             System.out.println("User not found with email: " + request.getEmail());
             return ResponseEntity.badRequest().body(new AuthResponse(
-                    null,
-                    null,
-                    request.getEmail(),
-                    "User not found",
-                    false
+                    null, null, request.getEmail(), "User not found", false, null, null, null, 0.0, null
             ));
         }
 
         User user = userOpt.get();
-        System.out.println("User found! ID: " + user.getId() + ", Email: " + user.getEmail());
-        System.out.println("Stored password hash: " + user.getPassword());
-
         boolean passwordMatches = passwordEncoder.matches(request.getPassword(), user.getPassword());
         System.out.println("Password matches: " + passwordMatches);
 
         if (!passwordMatches) {
             System.out.println("Wrong password for user: " + user.getEmail());
             return ResponseEntity.badRequest().body(new AuthResponse(
-                    null,
-                    null,
-                    request.getEmail(),
-                    "Wrong password",
-                    false
+                    null, null, request.getEmail(), "Wrong password", false, null, null, null, 0.0, null
             ));
         }
 
-        System.out.println("Login successful for user: " + user.getEmail());
+        System.out.println("Login successful for user: " + user.getEmail() + " with role: " + user.getRole());
 
         return ResponseEntity.ok(new AuthResponse(
                 user.getId(),
                 user.getFullName(),
                 user.getEmail(),
                 "Login success",
-                true
+                true,
+                user.getPhone(),
+                user.getAddress(),
+                user.getAvatar(),
+                user.getBalance(), 
+                user.getRole()
         ));
-    }
-
-    // Keep old methods for backwards compatibility if needed
-    public String register(RegisterRequest request) {
-        if (userRepository.findByEmail(request.getEmail()).isPresent()) {
-            return "Email already exists";
-        }
-
-        User user = User.builder()
-                .fullName(request.getFullName())
-                .email(request.getEmail())
-                .password(passwordEncoder.encode(request.getPassword()))
-                .phone(request.getPhone())
-                .address(request.getAddress())
-                .avatar("https://api.dicebear.com/7.x/avataaars/svg?seed=" + request.getEmail())
-                .role("user")
-                .build();
-
-        userRepository.save(user);
-        return "Register success";
-    }
-
-    public String login(LoginRequest request) {
-        User user = userRepository.findByEmail(request.getEmail())
-                .orElse(null);
-
-        if (user == null) {
-            return "User not found";
-        }
-
-        boolean matches = passwordEncoder.matches(
-                request.getPassword(),
-                user.getPassword()
-        );
-
-        if (!matches) {
-            return "Wrong password";
-        }
-
-        return user.getId().toString();
     }
 
    public ResponseEntity<?> getUserById(Long id) {
@@ -168,7 +120,7 @@ public class AuthService {
         return ResponseEntity.ok(user);
     }
 
-    public ResponseEntity<?> updateUser(Long id, com.example.backend.dto.UserUpdateRequest updateRequest) {
+    public ResponseEntity<?> updateUser(Long id, UserUpdateRequest updateRequest) {
 
         var userOpt = userRepository.findById(id);
 
