@@ -1,0 +1,71 @@
+package com.example.backend.entity;
+
+import com.example.backend.enums.OrderStatus;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "orders")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class Order {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne
+    @JoinColumn(name = "buyer_id")
+    @JsonIgnoreProperties({
+            "password",
+            "updatedAt",
+            "createdAt"
+    })
+    private User buyer;
+
+    @ManyToOne
+    @JoinColumn(name = "seller_id")
+    @JsonIgnoreProperties({
+            "password",
+            "updatedAt",
+            "createdAt"
+    })
+    private User seller;
+
+    @ManyToOne
+    @JoinColumn(name = "listing_id")
+    @JsonIgnoreProperties({
+            "seller",
+            "images",
+            "boosts",
+            "reports",
+            "spec"
+    })
+    private Listing listing;
+
+    private BigDecimal amount;
+
+    private String paymentMethod;
+
+    private String receiverName;
+
+    private String receiverPhone;
+
+    private String shippingAddress;
+
+    private String note;
+
+    @Enumerated(EnumType.STRING)
+    private OrderStatus status;
+
+    private LocalDateTime createdAt;
+
+    private LocalDateTime updatedAt;
+}
