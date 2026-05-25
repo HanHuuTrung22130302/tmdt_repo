@@ -12,7 +12,13 @@ import React from 'react';
 export default function ListingDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { favoriteIds, toggleFavorite, isAuthenticated, addToCompare } = useApp();
+  const {
+    favoriteIds,
+    toggleFavorite,
+    isAuthenticated,
+    addToCompare,
+    user
+  } = useApp();
   
   // 1. Khai báo state để chứa dữ liệu thật từ API
   const [listing, setListing] = useState<Listing | null>(null);
@@ -239,6 +245,24 @@ export default function ListingDetailPage() {
               </div>
 
               <div className="bg-white rounded-lg shadow-sm p-6 space-y-3">
+              <button
+  onClick={() => {
+
+    if (!isAuthenticated) {
+
+      alert('Vui lòng đăng nhập');
+
+      return;
+    }
+
+    navigate(`/checkout/${listing.id}`);
+  }}
+  className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700"
+>
+
+  Mua ngay
+
+</button>
                 <button
                   onClick={handleChat}
                   className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-semibold rounded-lg hover:from-blue-700 hover:to-purple-700 transition-all"

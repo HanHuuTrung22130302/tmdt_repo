@@ -16,6 +16,10 @@ import EditProfilePage from './pages/EditprofilePage';
 import HowItWorksPage from './pages/HowItWorksPage';
 import React from 'react';
 import EditListingPage from './pages/EditListingPage';
+import CheckoutPage from './pages/CheckoutPage';
+import PaymentSuccessPage from './pages/PaymentSuccessPage';
+import PaymentFailedPage from './pages/PaymentFailedPage';
+import OrdersPage from './pages/OrdersPage';
 
 export const router = createBrowserRouter([
   {
@@ -81,6 +85,22 @@ export const router = createBrowserRouter([
       {
         path: 'how-it-works',
         element: <HowItWorksPage />
+      },
+      {
+        path:"/checkout/:id",
+        element: <CheckoutPage />
+      },
+      {
+        path:"/payment-success",
+  element:<PaymentSuccessPage />
+      },
+      {
+        path:"/payment-failed",
+        element:<PaymentFailedPage />
+      },
+      {
+        path:"/orders",
+  element:<OrdersPage />
       },
       {
         path: '*',

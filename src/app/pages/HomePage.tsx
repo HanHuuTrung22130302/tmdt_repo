@@ -18,6 +18,7 @@ import { Listing } from '../../types';
 import React from 'react';
 import { useApp } from '../../context/AppContext';
 
+
 const PAGE_SIZE = 12;
 
 export default function HomePage() {
@@ -119,6 +120,14 @@ export default function HomePage() {
               >
                 Đăng tin ngay
               </Link>
+              {isAuthenticated && (
+    <Link
+      to="/orders"
+      className="px-6 py-3 bg-yellow-400 text-black font-semibold rounded-lg hover:bg-yellow-300 transition-colors"
+    >
+      Đơn hàng của tôi
+    </Link>
+  )}
             </div>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
