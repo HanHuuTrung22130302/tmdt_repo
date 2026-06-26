@@ -17,6 +17,10 @@ public class ListingSpecification {
         return (root, query, builder) -> builder.lower(root.get("status")).in("approved");
     }
 
+    public static Specification<Listing> isBoosted(Boolean isBoosted) {
+        return (root, query, builder) -> isBoosted == null ? builder.conjunction() : builder.equal(root.get("isBoosted"), isBoosted);
+    }
+
     public static Specification<Listing> search(String queryText) {
         return (root, query, builder) -> {
             if (queryText == null || queryText.trim().isEmpty()) {

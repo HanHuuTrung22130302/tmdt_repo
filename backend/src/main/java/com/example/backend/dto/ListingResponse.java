@@ -36,6 +36,7 @@ public class ListingResponse {
 
     private Integer viewsCount;
     private Boolean isBoosted;
+    private String boostPackageName;
     private LocalDateTime createdAt;
 
     @Getter
@@ -69,6 +70,27 @@ public class ListingResponse {
                     .build();
         }
 
+        // Lấy tên gói đẩy tin (nếu có)
+        String boostPackageName = null;
+        if (Boolean.TRUE.equals(listing.getIsBoosted()) && listing.getBoosts() != null && !listing.getBoosts().isEmpty()) {
+            LocalDateTime now = LocalDateTime.now();
+            boostPackageName = listing.getBoosts().stream()
+                    .filter(b -> b.getStatus() == com.example.backend.enums.BoostStatus.ACTIVE && (b.getExpiresAt() == null || b.getExpiresAt().isAfter(now)))
+                    .map(b -> b.getBoostPackage() != null ? b.getBoostPackage().getName() : null)
+                    .filter(java.util.Objects::nonNull)
+                    .findFirst()
+                    .orElse(null);
+
+            if (boostPackageName == null) {
+                // fallback to the last boost package name
+                boostPackageName = listing.getBoosts().stream()
+                        .map(b -> b.getBoostPackage() != null ? b.getBoostPackage().getName() : null)
+                        .filter(java.util.Objects::nonNull)
+                        .reduce((first, second) -> second)
+                        .orElse(null);
+            }
+        }
+
         return ListingResponse.builder()
                 .id(listing.getId())
                 .title(listing.getTitle())
@@ -91,7 +113,9 @@ public class ListingResponse {
                 .seller(sellerDto)
                 .viewsCount(listing.getViewsCount())
                 .isBoosted(listing.getIsBoosted())
+                .boostPackageName(boostPackageName)
                 .createdAt(listing.getCreatedAt())
                 .build();
     }
+
 }

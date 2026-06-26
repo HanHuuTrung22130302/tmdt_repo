@@ -20,6 +20,7 @@ interface FetchListingsParams {
   ram?: string[];
   storage?: string[];
   locations?: string[];
+  isBoosted?: boolean;
 }
 
 interface FetchListingsResponse {
@@ -41,6 +42,7 @@ export const fetchListings = async (params: FetchListingsParams): Promise<FetchL
     if (params.sortBy) queryParams.append('sortBy', params.sortBy);
     if (params.minPrice) queryParams.append('minPrice', params.minPrice.toString());
     if (params.maxPrice) queryParams.append('maxPrice', params.maxPrice.toString());
+    if (params.isBoosted !== undefined) queryParams.append('isBoosted', params.isBoosted.toString());
 
     if (params.brands) params.brands.forEach(b => queryParams.append('brands', b));
     if (params.conditions) params.conditions.forEach(c => queryParams.append('conditions', c));

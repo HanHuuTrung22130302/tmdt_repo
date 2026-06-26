@@ -65,19 +65,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       // Response là AuthResponse object với id, fullName, email
       if (response.id && response.email && response.fullName) {
+        // Ép kiểu role về dạng 'admin' hoặc 'user' cho phù hợp với kiểu User
+        const rawRole = (response as any).role || 'user';
+        const userRole: 'user' | 'admin' = rawRole.toLowerCase() === 'admin' ? 'admin' : 'user';
+
         const userData: User = {
           id: response.id.toString(),
           email: response.email,
           fullName: response.fullName,
-          phone: '',
-          address: '',
-          role: 'user',
-          avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${response.email}`,
+          phone: (response as any).phone || '',
+          address: (response as any).address || '',
+          role: userRole,
+          avatar: (response as any).avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${response.email}`,
           createdAt: new Date(),
         };
 
         setUser(userData);
         localStorage.setItem('userId', response.id.toString());
+        localStorage.setItem('authToken', response.email); // Dùng tạm email làm token cho login thường
 
         return userData;
       } else {
@@ -88,6 +93,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       throw error;
     }
   };
+
 
   const logout = () => {
     setUser(null);
