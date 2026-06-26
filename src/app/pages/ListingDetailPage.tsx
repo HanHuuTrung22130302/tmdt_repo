@@ -27,6 +27,8 @@ export default function ListingDetailPage() {
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
   // 2. Gọi API để lấy chi tiết 1 sản phẩm từ Spring Boot
+  const [similarListings, setSimilarListings] = useState<Listing[]>([]);
+
   useEffect(() => {
     const fetchListingDetail = async () => {
       try {
@@ -43,7 +45,20 @@ export default function ListingDetailPage() {
       }
     };
 
+    const fetchSimilarListings = async () => {
+      try {
+        const response = await fetch(`http://localhost:8080/api/ai/listings/${id}/similar`);
+        if (response.ok) {
+          const data = await response.json();
+          setSimilarListings(data);
+        }
+      } catch (err) {
+        console.error("Error fetching similar listings:", err);
+      }
+    };
+
     fetchListingDetail();
+    fetchSimilarListings();
   }, [id]);
 
   // Xử lý khi đang tải hoặc lỗi
@@ -284,6 +299,39 @@ export default function ListingDetailPage() {
             </div>
           </div>
         </div>
+
+        {/* --- AI Gợi ý Sản phẩm Tương tự --- */}
+        {similarListings.length > 0 && (
+          <div className="mt-12">
+            <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
+              <Zap className="w-6 h-6 text-yellow-500" />
+              Sản phẩm tương tự dành cho bạn
+            </h2>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+              {similarListings.map((simListing) => (
+                <div key={simListing.id} className="bg-white rounded-lg shadow-sm border border-gray-100 hover:shadow-md transition-shadow overflow-hidden group cursor-pointer" onClick={() => navigate(`/listing/${simListing.id}`)}>
+                  <div className="aspect-square relative overflow-hidden bg-gray-100">
+                    <img
+                      src={simListing.images && simListing.images.length > 0 ? simListing.images[0] : 'https://placehold.co/400x400?text=No+Image'}
+                      alt={simListing.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                  </div>
+                  <div className="p-4">
+                    <h3 className="font-semibold text-gray-900 mb-1 line-clamp-2">{simListing.title}</h3>
+                    <div className="text-red-600 font-bold mb-2">
+                      {simListing.price ? simListing.price.toLocaleString('vi-VN') : '0'} ₫
+                    </div>
+                    <div className="text-xs text-gray-500 flex items-center gap-1">
+                      <MapPin className="w-3 h-3" />
+                      {simListing.location || 'Toàn quốc'}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
