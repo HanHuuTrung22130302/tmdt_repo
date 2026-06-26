@@ -10,6 +10,7 @@ import {
   CONDITIONS
 } from '../../utils/constants';
 import { listingService, OptionResponse } from '../../services/listingService';
+import AiPriceSuggestion from '../components/AiPriceSuggestion';
 
 // Định nghĩa kiểu dữ liệu cho API Tỉnh/Thành
 type LocationOption = {
@@ -23,6 +24,10 @@ export default function CreateListingPage() {
   const [categories, setCategories] = useState<OptionResponse[]>([]);
   const [brands, setBrands] = useState<OptionResponse[]>([]);
   
+  // Tên hiển thị của brand/category đã chọn (để truyền vào AI widget)
+  const [selectedBrandName, setSelectedBrandName] = useState('');
+  const [selectedCategoryName, setSelectedCategoryName] = useState('');
+
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -275,7 +280,11 @@ export default function CreateListingPage() {
                   <select
                     required
                     value={formData.categoryId}
-                    onChange={(e) => updateField('categoryId', e.target.value)}
+                    onChange={(e) => {
+                      updateField('categoryId', e.target.value);
+                      const name = categories.find(c => String(c.id) === e.target.value)?.name || '';
+                      setSelectedCategoryName(name);
+                    }}
                     className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     <option value="">Chọn danh mục</option>
@@ -289,7 +298,11 @@ export default function CreateListingPage() {
                   <select
                     required
                     value={formData.brandId}
-                    onChange={(e) => updateField('brandId', e.target.value)}
+                    onChange={(e) => {
+                      updateField('brandId', e.target.value);
+                      const name = brands.find(b => String(b.id) === e.target.value)?.name || '';
+                      setSelectedBrandName(name);
+                    }}
                     className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     <option value="">Chọn hãng</option>
@@ -336,6 +349,19 @@ export default function CreateListingPage() {
                   {CONDITIONS.map(cond => <option key={cond.value} value={cond.value}>{cond.label}</option>)}
                 </select>
               </div>
+
+              {/* AI Price Suggestion Widget */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">🤖 Gợi ý giá từ AI</label>
+                <AiPriceSuggestion
+                  brand={selectedBrandName}
+                  category={selectedCategoryName}
+                  cpu={formData.cpu}
+                  ram={formData.ram}
+                  storage={formData.storage}
+                  onApplyPrice={(price) => updateField('price', String(price))}
+                />
+              </div>
             </div>
           </div>
 
@@ -345,15 +371,14 @@ export default function CreateListingPage() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">CPU *</label>
-                <select
+                <input
+                  type="text"
                   required
                   value={formData.cpu}
                   onChange={(e) => updateField('cpu', e.target.value)}
+                  placeholder="VD: Intel Core i7-13700H, AMD Ryzen 5 7535HS, Apple M3 Pro..."
                   className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="">Chọn CPU</option>
-                  {CPU_TYPES.map(cpu => <option key={cpu} value={cpu}>{cpu}</option>)}
-                </select>
+                />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">RAM *</label>
@@ -380,15 +405,14 @@ export default function CreateListingPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">GPU</label>
-                <select
+                <label className="block text-sm font-medium text-gray-700 mb-2">GPU (Card màn hình)</label>
+                <input
+                  type="text"
                   value={formData.gpu}
                   onChange={(e) => updateField('gpu', e.target.value)}
+                  placeholder="VD: NVIDIA RTX 4060, AMD Radeon RX 7600M, Intel Iris Xe..."
                   className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="">Chọn GPU (tùy chọn)</option>
-                  {GPU_OPTIONS.map(gpu => <option key={gpu} value={gpu}>{gpu}</option>)}
-                </select>
+                />
               </div>
               <div className="col-span-2">
                 <label className="block text-sm font-medium text-gray-700 mb-2">Màn hình</label>
