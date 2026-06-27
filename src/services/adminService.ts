@@ -59,6 +59,14 @@ export const adminService = {
     return response.text();
   },
 
+  warnUser: async (reportId: number, adminId: number) => {
+    const response = await fetch(`${API_BASE_URL}/reports/${reportId}/warn?adminId=${adminId}`, {
+      method: 'PUT'
+    });
+    if (!response.ok) throw new Error('Failed to warn user');
+    return response.text();
+  },
+
   dismissReport: async (reportId: number, adminId: number) => {
     const response = await fetch(`${API_BASE_URL}/reports/${reportId}/dismiss?adminId=${adminId}`, {
       method: 'PUT'

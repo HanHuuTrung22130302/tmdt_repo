@@ -85,6 +85,18 @@ export default function AdminPage() {
     }
   };
 
+  const handleWarnUser = async (reportId: number) => {
+    if (window.confirm('Giữ nguyên bài viết nhưng gửi Cảnh cáo đến người dùng?')) {
+      try {
+        await adminService.warnUser(reportId, adminId);
+        alert('Đã gửi cảnh cáo thành công!');
+        setPendingReports(prev => prev.filter(r => r.id !== reportId));
+      } catch (error) {
+        alert('Gửi cảnh cáo thất bại!');
+      }
+    }
+  };
+
   const handleDismissReport = async (reportId: number) => {
     if (window.confirm('Xác nhận bỏ qua báo cáo này (báo cáo sai)?')) {
       try {
@@ -394,6 +406,9 @@ export default function AdminPage() {
                         <div className="flex flex-wrap gap-2">
                           <button onClick={() => handleResolveReport(report.id)} className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm font-medium">
                             <Trash2 className="w-4 h-4" /> Gỡ tin
+                          </button>
+                          <button onClick={() => handleWarnUser(report.id)} className="flex items-center gap-2 px-4 py-2 bg-orange-500 text-white rounded-lg hover:bg-orange-600 transition-colors text-sm font-medium">
+                            <AlertTriangle className="w-4 h-4" /> Cảnh cáo
                           </button>
                           <button onClick={() => handleDismissReport(report.id)} className="flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors text-sm font-medium">
                             Bỏ qua sai phạm

@@ -12,8 +12,6 @@ public class ReportResponse {
     private Long id;
     private Long listingId;
     private String listingTitle;
-    private Long reporterId;
-    private String reporterName;
     private String reason;
     private String description;
     private String status;
@@ -24,8 +22,6 @@ public class ReportResponse {
                 .id(report.getId())
                 .listingId(report.getListing().getId())
                 .listingTitle(report.getListing().getTitle())
-                .reporterId(report.getReporter().getId())
-                .reporterName(report.getReporter().getFullName())
                 .reason(report.getReason())
                 .description(report.getDescription())
                 .status(report.getStatus().name())
