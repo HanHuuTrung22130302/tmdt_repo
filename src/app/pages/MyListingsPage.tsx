@@ -252,9 +252,10 @@ export default function MyListingsPage() {
                       </Link>
                       {!listing.isBoosted && listing.status === 'APPROVED' && (
                         <Link
-                          to="/pricing"
+                          to={`/pricing?listingId=${listing.id}`}
                           className="flex items-center justify-center gap-2 px-4 py-2 bg-gradient-to-r from-yellow-400 to-orange-500 text-white rounded-lg hover:from-yellow-500 hover:to-orange-600 transition-all"
                         >
+
                           <Zap className="w-4 h-4" />
                           <span className="text-sm">Đẩy tin</span>
                         </Link>

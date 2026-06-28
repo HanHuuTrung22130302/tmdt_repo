@@ -45,12 +45,44 @@ export function ListingCard({ listing }: ListingCardProps) {
       : (listing.images[0] as any).imageUrl || displayImage;
   }
 
+  // Determine boost package styling
+  let borderStyle = 'border-gray-200';
+  let badgeContent = null;
+  
+  if (listing.isBoosted) {
+    const pkgName = listing.boostPackageName || 'Gói Cơ Bản';
+    if (pkgName === 'Gói VIP') {
+      borderStyle = 'border-amber-400 ring-2 ring-amber-400 ring-opacity-50 shadow-md shadow-amber-50';
+      badgeContent = (
+        <div className="absolute top-2 left-2 flex items-center gap-1 px-2.5 py-1 bg-gradient-to-r from-yellow-500 to-amber-600 text-white text-xs font-black rounded-full shadow-lg border border-amber-300 animate-pulse z-10">
+          <Zap className="w-3 h-3 fill-white" />
+          <span>VIP</span>
+        </div>
+      );
+    } else if (pkgName === 'Gói Premium') {
+      borderStyle = 'border-purple-400 ring-2 ring-purple-400 ring-opacity-40 shadow-sm';
+      badgeContent = (
+        <div className="absolute top-2 left-2 flex items-center gap-1 px-2.5 py-1 bg-gradient-to-r from-purple-500 to-indigo-600 text-white text-xs font-bold rounded-full shadow-md z-10">
+          <Zap className="w-3 h-3 fill-white" />
+          <span>PREMIUM</span>
+        </div>
+      );
+    } else {
+      // Basic / Default
+      borderStyle = 'border-blue-400 ring-2 ring-blue-400 ring-opacity-40';
+      badgeContent = (
+        <div className="absolute top-2 left-2 flex items-center gap-1 px-2 py-1 bg-gradient-to-r from-blue-500 to-indigo-500 text-white text-xs font-semibold rounded-full shadow-sm z-10">
+          <Zap className="w-3 h-3 fill-white" />
+          <span>ƯU TIÊN</span>
+        </div>
+      );
+    }
+  }
+
   return (
     <Link
       to={`/listing/${listing.id}`}
-      className={`group block bg-white rounded-lg overflow-hidden shadow-sm hover:shadow-lg transition-all border ${
-        listing.isBoosted ? 'border-yellow-400 ring-2 ring-yellow-400 ring-opacity-50' : 'border-gray-200'
-      }`}
+      className={`group block bg-white rounded-lg overflow-hidden shadow-sm hover:shadow-lg transition-all border ${borderStyle}`}
     >
       {/* Image */}
       <div className="relative aspect-[4/3] overflow-hidden bg-gray-100">
@@ -61,17 +93,13 @@ export function ListingCard({ listing }: ListingCardProps) {
         />
 
         {/* Boosted Badge */}
-        {listing.isBoosted && (
-          <div className="absolute top-2 left-2 flex items-center gap-1 px-2 py-1 bg-gradient-to-r from-yellow-400 to-orange-500 text-white text-xs font-bold rounded-full shadow-lg">
-            <Zap className="w-3 h-3 fill-white" />
-            <span>VIP</span>
-          </div>
-        )}
+        {badgeContent}
 
         {/* Condition Badge */}
-        <div className={`absolute top-2 right-2 px-2 py-1 ${conditionStyle} text-xs font-medium rounded-full`}>
+        <div className={`absolute top-2 right-2 px-2 py-1 ${conditionStyle} text-xs font-medium rounded-full z-10`}>
           {CONDITIONS.find(c => c.value === listing.condition)?.label}
         </div>
+
 
         {/* Actions */}
         <div className="absolute bottom-2 right-2 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
