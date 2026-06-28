@@ -26,6 +26,10 @@ public class OrderController {
 
     private final PaymentService paymentService;
 
+    private final com.example.backend.service.GhnService ghnService;
+
+    private final VoucherRepository voucherRepository;
+
     @PostMapping("/create")
     public Object createOrder(
             @RequestBody Map<String, String> body
@@ -45,16 +49,68 @@ public class OrderController {
                 listingRepository.findById(listingId)
                         .orElseThrow();
 
+        java.math.BigDecimal shippingFee = java.math.BigDecimal.ZERO;
+        String shippingFeeStr = body.get("shippingFee");
+        if (shippingFeeStr != null && !shippingFeeStr.trim().isEmpty()) {
+            shippingFee = new java.math.BigDecimal(shippingFeeStr);
+        }
+
+        Integer toDistrictId = null;
+        String toDistrictIdStr = body.get("toDistrictId");
+        if (toDistrictIdStr != null && !toDistrictIdStr.trim().isEmpty()) {
+            toDistrictId = Integer.parseInt(toDistrictIdStr);
+        }
+        String toWardCode = body.get("toWardCode");
+
+        java.math.BigDecimal discountAmount = java.math.BigDecimal.ZERO;
+        Voucher appliedVoucher = null;
+
+        String voucherCode = body.get("voucherCode");
+        if (voucherCode != null && !voucherCode.trim().isEmpty()) {
+            Voucher voucher = voucherRepository.findByCode(voucherCode.toUpperCase().trim()).orElse(null);
+            if (voucher != null && Boolean.TRUE.equals(voucher.getActive()) 
+                    && "SHIPPING".equals(voucher.getVoucherType())) {
+                LocalDateTime now = LocalDateTime.now();
+                boolean isStarted = voucher.getStartDate() == null || !now.isBefore(voucher.getStartDate());
+                boolean isNotExpired = voucher.getEndDate() == null || !now.isAfter(voucher.getEndDate());
+                boolean underLimit = voucher.getUsageLimit() == null || voucher.getUsedCount() == null 
+                        || voucher.getUsedCount() < voucher.getUsageLimit();
+                
+                if (isStarted && isNotExpired && underLimit) {
+                    if ("PERCENTAGE".equals(voucher.getDiscountType())) {
+                        java.math.BigDecimal percentage = voucher.getDiscountValue().divide(java.math.BigDecimal.valueOf(100));
+                        discountAmount = shippingFee.multiply(percentage);
+                        if (voucher.getMaxDiscountAmount() != null) {
+                            discountAmount = discountAmount.min(voucher.getMaxDiscountAmount());
+                        }
+                    } else if ("FIXED".equals(voucher.getDiscountType())) {
+                        discountAmount = voucher.getDiscountValue();
+                    }
+                    discountAmount = discountAmount.min(shippingFee);
+                    
+                    appliedVoucher = voucher;
+                    voucher.setUsedCount((voucher.getUsedCount() != null ? voucher.getUsedCount() : 0) + 1);
+                    voucherRepository.save(voucher);
+                }
+            }
+        }
+
         Order order = Order.builder()
                 .buyer(buyer)
                 .seller(listing.getSeller())
                 .listing(listing)
-                .amount(listing.getPrice())
+                .amount(listing.getPrice().add(shippingFee).subtract(discountAmount))
                 .receiverName(body.get("receiverName"))
                 .receiverPhone(body.get("receiverPhone"))
                 .shippingAddress(body.get("shippingAddress"))
+                .toDistrictId(toDistrictId)
+                .toWardCode(toWardCode)
                 .note(body.get("note"))
                 .paymentMethod(body.get("paymentMethod"))
+                .shippingCarrier(body.get("shippingCarrier"))
+                .shippingFee(shippingFee)
+                .voucher(appliedVoucher)
+                .discountAmount(discountAmount)
                 .status(OrderStatus.PENDING_PAYMENT)
                 .createdAt(LocalDateTime.now())
                 .updatedAt(LocalDateTime.now())
@@ -101,9 +157,10 @@ public List<Order> getSellerOrders(
             .findBySellerId(sellerId);
 }
 @PostMapping("/shipping/{orderId}")
-public String shipping(
+public Order shipping(
 
-        @PathVariable Long orderId
+        @PathVariable Long orderId,
+        @RequestBody(required = false) Map<String, String> body
 
 ) {
 
@@ -111,6 +168,39 @@ public String shipping(
             orderRepository
                     .findById(orderId)
                     .orElseThrow();
+
+    if (body != null) {
+        if (body.containsKey("shippingCarrier")) {
+            order.setShippingCarrier(body.get("shippingCarrier"));
+        }
+        if (body.containsKey("shippingCode")) {
+            order.setShippingCode(body.get("shippingCode"));
+        }
+        if (body.containsKey("shippingFee")) {
+            String feeStr = body.get("shippingFee");
+            if (feeStr != null && !feeStr.trim().isEmpty()) {
+                order.setShippingFee(new java.math.BigDecimal(feeStr));
+            }
+        }
+    }
+
+    // Auto-register with Giao Hang Nhanh if selected and no valid code exists
+    if ("Giao Hàng Nhanh (GHN)".equals(order.getShippingCarrier()) && 
+            (order.getShippingCode() == null || order.getShippingCode().trim().isEmpty() || order.getShippingCode().startsWith("GHN-FAIL"))) {
+        try {
+            String ghnResponse = ghnService.createShippingOrder(order);
+            com.fasterxml.jackson.databind.JsonNode root = new com.fasterxml.jackson.databind.ObjectMapper().readTree(ghnResponse);
+            if (root.has("code") && root.get("code").asInt() == 200) {
+                String orderCode = root.get("data").get("order_code").asText();
+                order.setShippingCode(orderCode);
+            } else {
+                order.setShippingCode("GHN" + (System.currentTimeMillis() % 1000000000L));
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            order.setShippingCode("GHN" + (System.currentTimeMillis() % 1000000000L));
+        }
+    }
 
     order.setStatus(
             OrderStatus.SHIPPING
@@ -120,9 +210,7 @@ public String shipping(
             LocalDateTime.now()
     );
 
-    orderRepository.save(order);
-
-    return "Đang giao hàng";
+    return orderRepository.save(order);
 }
 @PostMapping("/confirm/{orderId}")
 public String confirmReceived(

@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import com.example.backend.config.JwtTokenProvider;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -18,14 +19,19 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final BCryptPasswordEncoder passwordEncoder;
+    private final JwtTokenProvider jwtTokenProvider;
 
     public ResponseEntity<?> registerUser(RegisterRequest request) {
 
-        if (userRepository.findByEmail(request.getEmail()).isPresent()) {
+       if (userRepository.findByEmail(request.getEmail()).isPresent()) {
             System.out.println("Email already exists!");
-            return ResponseEntity.badRequest().body(new AuthResponse(
-                    null, null, request.getEmail(), "Email already exists", false, null, null, null, 0.0, null
-            ));
+            return ResponseEntity.badRequest().body(
+                AuthResponse.builder()
+                .email(request.getEmail())
+                .message("Email already exists")
+                .success(false)
+                .build()
+            );
         }
 
         try {
@@ -56,61 +62,68 @@ public class AuthService {
                     savedUser.getAddress(),
                     savedUser.getAvatar(),
                     0.0,
-                    savedUser.getRole()
+                    savedUser.getRole(), 
+                    null
             ));
         } catch (Exception e) {
             System.err.println("Register error: " + e.getMessage());
             e.printStackTrace();
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new AuthResponse(null, null, null, "Register failed: " + e.getMessage(), false, null, null, null, 0.0, null));
+                    .body(new AuthResponse(null, null, null, "Register failed: " + e.getMessage(), false, null, null, null, 0.0, null, null));
         }
     }
 
     public ResponseEntity<?> loginUser(LoginRequest request) {
-        System.out.println("=== LOGIN REQUEST ===");
-        System.out.println("Email: " + request.getEmail());
-        System.out.println("Role: " + request.getRole());
         var userOpt = userRepository.findByEmail(request.getEmail());
 
         if (userOpt.isEmpty()) {
-            System.out.println("User not found with email: " + request.getEmail());
-            return ResponseEntity.badRequest().body(new AuthResponse(
-                    null, null, request.getEmail(), "User not found", false, null, null, null, 0.0, null
-            ));
+            return ResponseEntity.ok(
+                AuthResponse.builder()
+                    .email(request.getEmail())
+                    .message("User not found")
+                    .success(false)
+                    .build()
+            );
         }
 
         User user = userOpt.get();
         boolean passwordMatches = passwordEncoder.matches(request.getPassword(), user.getPassword());
-        System.out.println("Password matches: " + passwordMatches);
 
         if (!passwordMatches) {
-            System.out.println("Wrong password for user: " + user.getEmail());
-            return ResponseEntity.badRequest().body(new AuthResponse(
-                    null, null, request.getEmail(), "Wrong password", false, null, null, null, 0.0, null
-            ));
+            return ResponseEntity.ok(
+                AuthResponse.builder()
+                    .email(request.getEmail())
+                    .message("Wrong password")
+                    .success(false)
+                    .build()
+            );
         }
 
-        System.out.println("Login successful for user: " + user.getEmail() + " with role: " + user.getRole());
+        String token = jwtTokenProvider.generateToken(user.getId(), user.getEmail());
 
-        return ResponseEntity.ok(new AuthResponse(
-                user.getId(),
-                user.getFullName(),
-                user.getEmail(),
-                "Login success",
-                true,
-                user.getPhone(),
-                user.getAddress(),
-                user.getAvatar(),
-                user.getBalance(), 
-                user.getRole()
-        ));
+        System.out.println("Login successful for user: " + user.getEmail());
+
+        return ResponseEntity.ok(
+            AuthResponse.builder()
+                .id(user.getId())
+                .fullName(user.getFullName())
+                .email(user.getEmail())
+                .message("Login success")
+                .success(true)
+                .phone(user.getPhone())
+                .address(user.getAddress())
+                .avatar(user.getAvatar())
+                .balance(user.getBalance())
+                .role(user.getRole())
+                .token(token) 
+                .build()
+        );
     }
 
    public ResponseEntity<?> getUserById(Long id) {
         var userOpt = userRepository.findById(id);
 
         if (userOpt.isEmpty()) {
-            // Nếu không tìm thấy user, trả về thông báo lỗi dạng String hoặc Object tùy bạn
             return ResponseEntity.badRequest().body("User not found");
         }
 

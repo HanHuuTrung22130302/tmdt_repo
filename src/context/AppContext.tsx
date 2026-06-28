@@ -40,6 +40,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const loadUserFromStorage = async () => {
       try {
         const userData = await getCurrentUser();
+        
+        // Đồng bộ dữ liệu để trang giao diện dùng trường nào cũng chạy được
+        if (userData && !('displayName' in userData) && 'fullName' in userData) {
+          (userData as any).displayName = (userData as any).fullName;
+        }
+        
         setUser(userData);
       } catch (error) {
         console.error('Failed to load user from storage:', error);
@@ -58,26 +64,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
       
       console.log('Login response:', response);
       
-      // Kiểm tra nếu login fail
       if (!response.success) {
         throw new Error(response.message || 'Login failed');
       }
 
-      // Response là AuthResponse object với id, fullName, email
       if (response.id && response.email && response.fullName) {
-        const userData: User = {
+        // Trích xuất token linh hoạt từ tất cả các kiểu đặt tên biến ở Backend
+        const token = response.token;
+
+        const baseUserData: any = {
           id: response.id.toString(),
           email: response.email,
           fullName: response.fullName,
+          displayName: response.fullName, 
           phone: '',
           address: '',
-          role: 'user',
+          role: (response as any).role || 'user',
           avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${response.email}`,
           createdAt: new Date(),
         };
 
+        const userData = baseUserData as User;
+
         setUser(userData);
+        
+        // Lưu thông tin vào localStorage để duy trì phiên đăng nhập khi F5/chuyển trang
         localStorage.setItem('userId', response.id.toString());
+        if (token) { 
+          localStorage.setItem('authToken', token);
+        }
 
         return userData;
       } else {
@@ -91,6 +106,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const logout = () => {
     setUser(null);
+    localStorage.removeItem('userId');
+    localStorage.removeItem('authToken');
     logoutService();
   };
 

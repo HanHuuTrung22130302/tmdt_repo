@@ -32,7 +32,6 @@ export default function AuthPage() {
     });
   };
 
-  // 🚀 ĐÃ SỬA: Hàm handleLogin gọi API trực tiếp để bắt chuẩn xác trường ROLE
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -40,47 +39,19 @@ export default function AuthPage() {
       setLoading(true);
       setError('');
 
-      // 1. Gọi trực tiếp lên API login của Spring Boot
-      const response = await fetch('http://localhost:8080/api/auth/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          email: formData.email,
-          password: formData.password
-        })
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(errorText || 'Sai tài khoản hoặc mật khẩu!');
-      }
-
-      // 2. Nhận cục dữ liệu AuthResponse đầy đủ 10 trường từ Backend gửi về
-      const data = await response.json();
-      console.log('Dữ liệu đăng nhập thành công trả về:', data);
-
-      // Giả lập lưu token nếu hệ thống của bạn yêu cầu (hoặc dùng tạm email làm token nếu chưa làm JWT)
-      const fakeToken = data.email; 
-      localStorage.setItem('authToken', fakeToken);
-
-      // 3. Đồng bộ dữ liệu đăng nhập vào AppContext để các trang khác (Profile, Header) nhận biết
-      if (typeof login === 'function') {
-        login(data, fakeToken);
-      }
-
+      const userData = await login(formData.email, formData.password);
+      
+      console.log('Đăng nhập thành công, thông tin User trong Context:', userData);
       alert('Đăng nhập thành công!');
       
-      // 4. PHÂN LUỒNG CHUẨN XÁC: Ép IN HOA để tránh lệch chữ "admin" và "ADMIN" trong DB
-      if (data.role && data.role.toUpperCase() === 'ADMIN') {
-        navigate('/admin'); // Admin thì tiến vào trang quản trị
+      if (userData.role && userData.role.toUpperCase() === 'ADMIN' || userData.role === 'admin') {
+        navigate('/admin'); // Tiến vào trang quản trị
       } else {
-        navigate('/');      // Người dùng thường thì quay về trang chủ
+        navigate('/');      // Quay về trang chủ
       }
 
     } catch (err: any) {
-      const errorMessage = err.message || 'Đăng nhập thất bại';
+      const errorMessage = err.message || 'Sai tài khoản hoặc mật khẩu!';
       console.error('Login error:', errorMessage);
       setError(errorMessage);
     } finally {
