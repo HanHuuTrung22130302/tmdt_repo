@@ -14,6 +14,22 @@ export interface ReportResponse {
   createdAt: string;
 }
 
+export interface Voucher {
+  id?: number;
+  code: string;
+  description: string;
+  voucherType: string;
+  discountType: string;
+  discountValue: number;
+  maxDiscountAmount: number;
+  minOrderAmount: number;
+  startDate: string | null;
+  endDate: string | null;
+  usageLimit: number;
+  usedCount?: number;
+  active: boolean;
+}
+
 export const adminService = {
   getPendingListings: async (page = 0, size = 20) => {
     const response = await fetch(`${API_BASE_URL}/listings/pending?page=${page}&size=${size}`);
@@ -102,5 +118,39 @@ export const adminService = {
     const response = await fetch(`${API_BASE_URL}/stats`);
     if (!response.ok) throw new Error('Failed to fetch stats');
     return response.json();
+  },
+
+  // --- VOUCHERS ---
+  getVouchers: async () => {
+    const response = await fetch(`http://localhost:8080/api/vouchers`);
+    if (!response.ok) throw new Error('Failed to fetch vouchers');
+    return response.json() as Promise<Voucher[]>;
+  },
+
+  createVoucher: async (voucher: Voucher) => {
+    const response = await fetch(`http://localhost:8080/api/vouchers`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(voucher)
+    });
+    if (!response.ok) throw new Error('Failed to create voucher');
+    return response.json();
+  },
+
+  updateVoucher: async (id: number, voucher: Voucher) => {
+    const response = await fetch(`http://localhost:8080/api/vouchers/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(voucher)
+    });
+    if (!response.ok) throw new Error('Failed to update voucher');
+    return response.json();
+  },
+
+  deleteVoucher: async (id: number) => {
+    const response = await fetch(`http://localhost:8080/api/vouchers/${id}`, {
+      method: 'DELETE'
+    });
+    if (!response.ok) throw new Error('Failed to delete voucher');
   }
 };
