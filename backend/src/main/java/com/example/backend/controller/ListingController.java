@@ -42,12 +42,13 @@ public class ListingController {
             @RequestParam(required = false) List<String> storage,
             @RequestParam(required = false) List<String> locations,
             @RequestParam(required = false, defaultValue = "newest") String sortBy,
+            @RequestParam(required = false) Boolean isBoosted,
             @RequestParam(required = false, defaultValue = "0") int page,
             @RequestParam(required = false, defaultValue = "12") int size
     ) {
         Page<Listing> listings = listingService.getListings(
                 search, minPrice, maxPrice, brands, conditions, 
-                ram, storage, locations, sortBy, page, size
+                ram, storage, locations, sortBy, isBoosted, page, size
         );
         
         List<ListingResponse> content = listings.getContent().stream()

@@ -9,6 +9,7 @@ export interface AuthResponse {
   email: string;
   message: string;
   success: boolean;
+  token?: string;      
 }
 
 export const registerUser = async (data: {
@@ -16,12 +17,7 @@ export const registerUser = async (data: {
   email: string;
   password: string;
 }) => {
-
-  const response = await axios.post(
-    `${API_URL}/register`,
-    data
-  );
-
+  const response = await axios.post(`${API_URL}/register`, data);
   return response.data as AuthResponse;
 };
 
@@ -29,22 +25,18 @@ export const loginUser = async (data: {
   email: string;
   password: string;
 }) => {
-
-  const response = await axios.post(
-    `${API_URL}/login`,
-    data
-  );
-
+  const response = await axios.post(`${API_URL}/login`, data);
   return response.data as AuthResponse;
 };
 
-// Lấy thông tin user hiện tại từ backend
+// Lấy thông tin user hiện tại từ backend bằng userId bảo mật
 export const getCurrentUser = async (): Promise<User> => {
   const token = localStorage.getItem('authToken');
   const userId = localStorage.getItem('userId');
   
-  if (!userId && !token) {
-    throw new Error('No user logged in');
+  // NẾU KHÔNG CÓ USERID THÌ DỪNG LẠI LUÔN, TRÁNH GỌI SAI ĐƯỜNG DẪN /ME GÂY LỖI 404
+  if (!userId) {
+    throw new Error('No user ID found in storage');
   }
 
   const headers: any = {};
@@ -52,37 +44,39 @@ export const getCurrentUser = async (): Promise<User> => {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const endpoint = userId ? `${API_URL}/user/${userId}` : `${API_URL}/me`;
+  // Ép endpoint luôn gọi qua ID người dùng cụ thể đã được phân quyền mở ở SecurityConfig
+  const endpoint = `${API_URL}/user/${userId}`;
   
   try {
     const response = await axios.get(endpoint, { headers });
     
-    // Handle different response formats from backend
-    if (response.data && response.data.id) {
-      return {
-        id: response.data.id.toString(),
-        email: response.data.email,
-        fullName: response.data.fullName,
-        phone: response.data.phone || '',
-        address: response.data.address || '',
-        role: response.data.role || 'user',
-        avatar: response.data.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${response.data.email}`,
-        createdAt: new Date(response.data.createdAt || Date.now()),
-      };
-    } else if (response.data && response.data.user && response.data.user.id) {
-      return {
-        id: response.data.user.id.toString(),
-        email: response.data.user.email,
-        fullName: response.data.user.fullName,
-        phone: response.data.user.phone || '',
-        address: response.data.user.address || '',
-        role: response.data.user.role || 'user',
-        avatar: response.data.user.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${response.data.user.email}`,
-        createdAt: new Date(response.data.user.createdAt || Date.now()),
-      };
-    } else {
-      throw new Error('Invalid user data format from server');
+    console.log('Dữ liệu API getCurrentUser trả về thực tế:', response.data);
+    
+    const data = response.data;
+
+    if (data) {
+      const targetUser = data.user ? data.user : data;
+
+      if (targetUser.id || targetUser.email) {
+        // Sử dụng object any để lừa TypeScript vượt qua kiểm tra nghiêm ngặt trường displayName
+        const baseUser: any = {
+          id: (targetUser.id || userId || "").toString(),
+          email: targetUser.email || "",
+          fullName: targetUser.fullName || "",
+          displayName: targetUser.fullName || "", // Đồng bộ trường hiển thị tên lên giao diện
+          phone: targetUser.phone || '',
+          address: targetUser.address || '',
+          role: (targetUser.role || 'user').toLowerCase() === 'admin' ? 'admin' : 'user',
+          active: targetUser.active ?? true,
+          avatar: targetUser.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${targetUser.email || 'default'}`,
+          createdAt: new Date(targetUser.createdAt || Date.now()),
+        };
+
+        return baseUser as User;
+      }
     }
+    
+    throw new Error('Invalid user data format from server');
   } catch (error) {
     console.error('Error fetching current user:', error);
     throw error;
@@ -107,12 +101,30 @@ export interface GoogleLoginResponse {
   isNewUser?: boolean;
 }
 
+const getGoogleAuthErrorMessage = (error: any) => {
+  const serverMessage = error?.response?.data?.message;
+  if (typeof serverMessage === 'string' && serverMessage.trim()) {
+    return serverMessage;
+  }
+  if (typeof error?.response?.data === 'string' && error.response.data.trim()) {
+    return error.response.data;
+  }
+  return error?.message || 'Google authentication failed';
+};
+
+const googleAuthRequest = async (endpoint: string, token: string) => {
+  try {
+    const response = await axios.post(`${API_URL}/${endpoint}`, { token });
+    return response.data as GoogleLoginResponse;
+  } catch (error) {
+    throw new Error(getGoogleAuthErrorMessage(error));
+  }
+};
+
 export const googleLogin = async (token: string) => {
-  const response = await axios.post(`${API_URL}/google-login`, { token });
-  return response.data as GoogleLoginResponse;
+  return googleAuthRequest('google-login', token);
 };
 
 export const googleRegister = async (token: string) => {
-  const response = await axios.post(`${API_URL}/google-register`, { token });
-  return response.data as GoogleLoginResponse;
+  return googleAuthRequest('google-register', token);
 };

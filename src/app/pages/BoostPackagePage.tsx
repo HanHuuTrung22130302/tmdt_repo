@@ -1,10 +1,23 @@
-import { useState } from 'react';
-import { Check, Zap, TrendingUp, Eye, Star, Crown } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Check, Zap, TrendingUp, Eye, Star, Crown, Laptop, AlertTriangle, ArrowRight } from 'lucide-react';
 import { BOOST_PACKAGES } from '../../utils/constants';
-import { Link } from 'react-router';
+import { Link, useSearchParams, useNavigate } from 'react-router-dom';
+import { useApp } from '../../context/AppContext';
+import { listingService } from '../../services/listingService';
+import { Listing } from '../../types';
 
 export default function BoostPackagePage() {
   const [selectedPackage, setSelectedPackage] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { user } = useApp();
+
+  const urlListingId = searchParams.get('listingId');
+  const [myListings, setMyListings] = useState<Listing[]>([]);
+  const [selectedListingId, setSelectedListingId] = useState<string>('');
+  const [dbPackages, setDbPackages] = useState<any[]>([]);
+  const [loadingPayment, setLoadingPayment] = useState(false);
+  const [targetListingDetail, setTargetListingDetail] = useState<Listing | null>(null);
 
   const benefits = [
     { icon: TrendingUp, text: 'Hiển thị ưu tiên trên trang chủ' },
@@ -12,6 +25,110 @@ export default function BoostPackagePage() {
     { icon: Star, text: 'Đánh dấu VIP nổi bật' },
     { icon: Zap, text: 'Bán nhanh hơn 3-5 lần' }
   ];
+
+  // Fetch db packages
+  useEffect(() => {
+    const fetchDbPackages = async () => {
+      try {
+        const response = await fetch('http://localhost:8080/api/boost-packages');
+        if (response.ok) {
+          const data = await response.json();
+          setDbPackages(data);
+        }
+      } catch (err) {
+        console.error('Failed to fetch boost packages from DB', err);
+      }
+    };
+    fetchDbPackages();
+  }, []);
+
+  // Fetch user's listings for selection if no URL listingId is provided
+  useEffect(() => {
+    if (user && user.id && !urlListingId) {
+      listingService.getMyListings(user.id, 0, 100).then((data) => {
+        if (data && data.content) {
+          const approvedNonBoosted = data.content.filter(
+            (l: any) => l.status === 'APPROVED' && !l.isBoosted
+          );
+          setMyListings(approvedNonBoosted);
+          if (approvedNonBoosted.length > 0) {
+            setSelectedListingId(approvedNonBoosted[0].id.toString());
+          }
+        }
+      }).catch(err => console.error(err));
+    }
+  }, [user, urlListingId]);
+
+  // Fetch details of target listing if listingId is in URL
+  useEffect(() => {
+    if (urlListingId) {
+      fetch(`http://localhost:8080/api/listings/${urlListingId}`)
+        .then(res => {
+          if (res.ok) return res.json();
+          throw new Error('Not found');
+        })
+        .then(data => {
+          setTargetListingDetail(data);
+        })
+        .catch(err => console.error('Error fetching listing details:', err));
+    }
+  }, [urlListingId]);
+
+  const activeListingId = urlListingId || selectedListingId;
+
+  const getDbPackageId = (pkgId: string) => {
+    let nameToMatch = 'Gói Cơ Bản';
+    if (pkgId === 'premium') nameToMatch = 'Gói Premium';
+    if (pkgId === 'vip') nameToMatch = 'Gói VIP';
+    
+    const matched = dbPackages.find(p => p.name === nameToMatch);
+    if (matched) return matched.id;
+
+    // Fallback nếu API chưa load kịp hoặc db chưa kịp khởi tạo
+    if (pkgId === 'basic') return 1;
+    if (pkgId === 'premium') return 2;
+    if (pkgId === 'vip') return 3;
+    return null;
+  };
+
+
+  const handlePayment = async () => {
+    if (!user) {
+      alert('Vui lòng đăng nhập để thực hiện thanh toán!');
+      navigate('/login');
+      return;
+    }
+
+    if (!activeListingId) {
+      alert('Vui lòng chọn tin đăng cần đẩy tin!');
+      return;
+    }
+
+    const dbPkgId = getDbPackageId(selectedPackage!);
+    if (!dbPkgId) {
+      alert('Gói đẩy tin không hợp lệ hoặc chưa được tải từ cơ sở dữ liệu!');
+      return;
+    }
+
+    try {
+      setLoadingPayment(true);
+      const response = await fetch(`http://localhost:8080/api/payment/create-boost?userId=${user.id}&listingId=${activeListingId}&packageId=${dbPkgId}`, {
+        method: 'POST'
+      });
+
+      if (!response.ok) {
+        throw new Error('Tạo liên kết thanh toán VNPAY thất bại');
+      }
+
+      const paymentUrl = await response.text();
+      // Redirect to VNPay
+      window.location.href = paymentUrl;
+    } catch (err: any) {
+      alert('Lỗi khi thanh toán: ' + err.message);
+    } finally {
+      setLoadingPayment(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 py-12">
@@ -40,6 +157,72 @@ export default function BoostPackagePage() {
               <p className="font-medium text-gray-900">{benefit.text}</p>
             </div>
           ))}
+        </div>
+
+        {/* Listing Selection Area */}
+        <div className="bg-white rounded-2xl shadow-sm p-6 mb-12 max-w-4xl mx-auto border border-blue-100">
+          <h2 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
+            <Laptop className="w-5 h-5 text-blue-600" />
+            Chọn tin đăng cần đẩy (Boost)
+          </h2>
+          
+          {urlListingId ? (
+            <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="text-sm text-blue-700 font-medium">Bạn đang thực hiện đẩy tin cho bài đăng:</p>
+                <h3 className="font-bold text-gray-900 mt-1 text-lg">
+                  {targetListingDetail ? targetListingDetail.title : `Tin đăng #${urlListingId}`}
+                </h3>
+                {targetListingDetail && (
+                  <p className="text-sm text-red-600 font-semibold mt-1">
+                    Giá máy: {targetListingDetail.price.toLocaleString('vi-VN')} ₫
+                  </p>
+                )}
+              </div>
+              <Link to="/my-listings" className="text-sm text-blue-600 hover:underline font-semibold flex-shrink-0">
+                Đổi tin khác
+              </Link>
+            </div>
+          ) : (
+            <div>
+              {!user ? (
+                <div className="p-4 bg-yellow-50 border border-yellow-200 text-yellow-800 rounded-xl text-center">
+                  Vui lòng <Link to="/login" className="font-bold underline">Đăng nhập</Link> để chọn tin đăng và thực hiện đẩy tin.
+                </div>
+              ) : myListings.length > 0 ? (
+                <div className="space-y-3">
+                  <label className="block text-sm font-medium text-gray-700">
+                    Danh sách bài đăng đã duyệt & chưa đẩy tin của bạn:
+                  </label>
+                  <select
+                    value={selectedListingId}
+                    onChange={(e) => setSelectedListingId(e.target.value)}
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    {myListings.map(listing => (
+                      <option key={listing.id} value={listing.id}>
+                        {listing.title} ({listing.price.toLocaleString('vi-VN')} ₫)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <div className="p-6 bg-yellow-50/50 border border-yellow-200 rounded-xl text-center">
+                  <AlertTriangle className="w-8 h-8 text-yellow-600 mx-auto mb-2" />
+                  <p className="font-medium text-yellow-800">Không tìm thấy bài đăng hợp lệ</p>
+                  <p className="text-sm text-gray-600 mt-1 mb-4">
+                    Bạn cần có bài đăng ở trạng thái ĐÃ DUYỆT và CHƯA ĐẨY TIN để áp dụng gói dịch vụ.
+                  </p>
+                  <Link
+                    to="/create-listing"
+                    className="inline-flex px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold shadow-sm transition-all"
+                  >
+                    Đăng tin mới ngay
+                  </Link>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Packages */}
@@ -149,8 +332,12 @@ export default function BoostPackagePage() {
               >
                 Hủy
               </button>
-              <button className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:from-blue-700 hover:to-purple-700 transition-all font-semibold">
-                Thanh toán ngay
+              <button
+                onClick={handlePayment}
+                disabled={loadingPayment || !activeListingId}
+                className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:from-blue-700 hover:to-purple-700 transition-all font-semibold disabled:opacity-50"
+              >
+                {loadingPayment ? 'Đang kết nối VNPAY...' : 'Thanh toán ngay'}
               </button>
             </div>
           </div>
@@ -184,8 +371,7 @@ export default function BoostPackagePage() {
                 Phương thức thanh toán nào được chấp nhận?
               </h3>
               <p className="text-gray-600">
-                Chúng tôi chấp nhận thanh toán qua chuyển khoản ngân hàng, ví điện tử (Momo, ZaloPay),
-                và thẻ tín dụng/ghi nợ.
+                Chúng tôi chấp nhận thanh toán qua ví điện tử và cổng thanh toán quốc tế VNPAY.
               </p>
             </div>
           </div>

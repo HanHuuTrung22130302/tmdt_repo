@@ -202,6 +202,7 @@ public class ListingService {
             List<String> storage,
             List<String> locations,
             String sortBy,
+            Boolean isBoosted,
             int page,
             int size
     ) {
@@ -213,7 +214,8 @@ public class ListingService {
                 .and(ListingSpecification.valuesIn("condition", conditions))
                 .and(ListingSpecification.fieldContainsAny("ram", ram))
                 .and(ListingSpecification.fieldContainsAny("storage", storage))
-                .and(ListingSpecification.valuesIn("location", locations));
+                .and(ListingSpecification.valuesIn("location", locations))
+                .and(ListingSpecification.isBoosted(isBoosted));
 
         Sort sort = mapSort(sortBy);
         return listingRepository.findAll(spec, PageRequest.of(page, size, sort));

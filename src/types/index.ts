@@ -32,6 +32,7 @@ export interface Listing {
   status: 'pending' | 'approved' | 'rejected' | 'sold' | 'available';
   viewsCount: number;
   isBoosted: boolean;
+  boostPackageName?: string;
   boostExpiresAt?: Date;
   createdAt: Date;
   updatedAt: Date;
