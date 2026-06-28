@@ -41,7 +41,7 @@ export default function AuthPage() {
 
       const userData = await login(formData.email, formData.password);
       
-      console.log('Đăng nhập thành công, thông tin User trong Context:', userData);
+      console.log('Đăng nhập thành công, user data:', userData);
       alert('Đăng nhập thành công!');
       
       if (userData.role && userData.role.toUpperCase() === 'ADMIN' || userData.role === 'admin') {
@@ -58,6 +58,7 @@ export default function AuthPage() {
       setLoading(false);
     }
   };
+
 
   return (
     <div className="min-h-screen flex">

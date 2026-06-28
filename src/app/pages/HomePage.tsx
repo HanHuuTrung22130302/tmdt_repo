@@ -39,6 +39,7 @@ export default function HomePage() {
   } = useFilterSort();
 
   const [listings, setListings] = useState<Listing[]>([]);
+  const [boostedListings, setBoostedListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [totalItems, setTotalItems] = useState(0);
@@ -77,12 +78,31 @@ export default function HomePage() {
           conditions: filters.conditions,
           ram: filters.ram,
           storage: filters.storage,
-          locations: filters.locations
+          locations: filters.locations,
+          isBoosted: false
         });
+
 
         setListings(result.listings);
         setTotalItems(result.totalElements);
         setTotalPages(result.totalPages);
+
+        // Fetch boosted listings (page 0, size 6, matching current filters)
+        const boostedResult = await fetchListings({
+          page: 0,
+          size: 6,
+          search: searchQuery,
+          sortBy: 'newest',
+          minPrice: filters.minPrice,
+          maxPrice: filters.maxPrice,
+          brands: filters.brands,
+          conditions: filters.conditions,
+          ram: filters.ram,
+          storage: filters.storage,
+          locations: filters.locations,
+          isBoosted: true
+        });
+        setBoostedListings(boostedResult.listings);
       } catch (fetchError) {
         setError('Không thể tải danh sách. Vui lòng thử lại sau.');
       } finally {
@@ -92,6 +112,7 @@ export default function HomePage() {
 
     return () => clearTimeout(delayDebounceFn);
   }, [filters, searchQuery, sortBy, page]);
+
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -234,26 +255,45 @@ export default function HomePage() {
               </div>
             )}
 
-            {/* BOOSTED */}
-            {listings.some(l => l.isBoosted) && (
-              <div className="mb-6 p-4 bg-gradient-to-r from-yellow-50 to-orange-50 border border-yellow-200 rounded-lg">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Zap className="w-5 h-5 text-yellow-600 fill-yellow-600" />
-                    <span className="font-semibold text-gray-900">
-                      Tin VIP nổi bật
-                    </span>
+            {/* BOOSTED LISTINGS SECTION */}
+            {boostedListings.length > 0 && (
+              <div className="mb-8 p-6 bg-gradient-to-br from-amber-50/70 via-orange-50/20 to-yellow-50 border border-amber-200 rounded-2xl shadow-sm relative overflow-hidden">
+                {/* Decorative background glow */}
+                <div className="absolute -top-10 -right-10 w-40 h-40 bg-yellow-200/20 rounded-full blur-3xl pointer-events-none"></div>
+                <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-amber-200/20 rounded-full blur-3xl pointer-events-none"></div>
+
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-4 border-b border-amber-200/60">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-amber-500 text-white shadow-md animate-bounce">
+                        <Zap className="w-5 h-5 fill-white" />
+                      </div>
+                      <h3 className="text-lg font-bold text-amber-900 tracking-wide uppercase">
+                        Tin VIP Nổi Bật
+                      </h3>
+                    </div>
+                    <p className="text-xs text-amber-700/80 mt-1">
+                      Các tin đăng được tài trợ hiển thị ưu tiên tại đầu trang
+                    </p>
                   </div>
+                  
                   <Link
                     to="/pricing"
-                    className="flex items-center gap-1 text-sm text-blue-600 hover:text-blue-700"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 text-white hover:bg-amber-600 text-xs font-semibold rounded-full shadow-sm transition-all self-start sm:self-auto"
                   >
                     Đẩy tin của bạn
-                    <ArrowRight className="w-4 h-4" />
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                  {boostedListings.map(listing => (
+                    <ListingCard key={`boosted-${listing.id}`} listing={listing} />
+                  ))}
                 </div>
               </div>
             )}
+
 
             {/* GRID */}
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">

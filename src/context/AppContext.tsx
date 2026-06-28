@@ -69,18 +69,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
 
       if (response.id && response.email && response.fullName) {
-        // Trích xuất token linh hoạt từ tất cả các kiểu đặt tên biến ở Backend
-        const token = response.token;
+        // Ép kiểu role về dạng 'admin' hoặc 'user' cho phù hợp với kiểu User
+        const rawRole = (response as any).role || 'user';
+        const userRole: 'user' | 'admin' = rawRole.toLowerCase() === 'admin' ? 'admin' : 'user';
 
-        const baseUserData: any = {
+        const userData: User = {
           id: response.id.toString(),
           email: response.email,
           fullName: response.fullName,
-          displayName: response.fullName, 
-          phone: '',
-          address: '',
-          role: (response as any).role || 'user',
-          avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${response.email}`,
+          phone: (response as any).phone || '',
+          address: (response as any).address || '',
+          role: userRole,
+          avatar: (response as any).avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${response.email}`,
           createdAt: new Date(),
         };
 
@@ -90,9 +90,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         
         // Lưu thông tin vào localStorage để duy trì phiên đăng nhập khi F5/chuyển trang
         localStorage.setItem('userId', response.id.toString());
-        if (token) { 
-          localStorage.setItem('authToken', token);
-        }
+
+        localStorage.setItem('authToken', response.email); // Dùng tạm email làm token cho login thường
 
         return userData;
       } else {
@@ -103,6 +102,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       throw error;
     }
   };
+
 
   const logout = () => {
     setUser(null);

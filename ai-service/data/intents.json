@@ -1,0 +1,62 @@
+{
+  "intents": [
+    {
+      "tag": "greeting",
+      "patterns": [
+        "Xin chào",
+        "Chào bạn",
+        "Hi",
+        "Có ai ở đó không?",
+        "Hello"
+      ],
+      "responses": [
+        "Xin chào! Tôi là trợ lý AI của cửa hàng. Tôi có thể giúp gì cho bạn?",
+        "Chào bạn! Bạn đang cần tìm kiếm sản phẩm gì?"
+      ]
+    },
+    {
+      "tag": "search_product",
+      "patterns": [
+        "Tôi muốn tìm {keyword}",
+        "Bạn có bán {keyword} không",
+        "Cho tôi xem các loại {category}",
+        "Tìm giúp tôi {category} {keyword}",
+        "Gợi ý cho tôi vài {category}",
+        "asus",
+        "dell",
+        "hp",
+        "laptop",
+        "điện thoại",
+        "samsung",
+        "iphone"
+      ],
+      "responses": [
+        "Đây là một số sản phẩm phù hợp với nhu cầu của bạn:"
+      ]
+    },
+    {
+      "tag": "ask_price",
+      "patterns": [
+        "Giá bao nhiêu",
+        "Sản phẩm này bao nhiêu tiền",
+        "Cho mình xin giá",
+        "Cái này giá thế nào"
+      ],
+      "responses": [
+        "Vui lòng nhấp vào sản phẩm cụ thể để xem giá chi tiết bạn nhé."
+      ]
+    },
+    {
+      "tag": "thanks",
+      "patterns": [
+        "Cảm ơn",
+        "Thanks",
+        "Ok cảm ơn bạn"
+      ],
+      "responses": [
+        "Rất vui được hỗ trợ bạn!",
+        "Không có chi. Chúc bạn mua sắm vui vẻ!"
+      ]
+    }
+  ]
+}
