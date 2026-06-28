@@ -25,6 +25,41 @@ public class VoucherController {
         return voucherRepository.findAll();
     }
 
+    @PostMapping
+    public ResponseEntity<Voucher> createVoucher(@RequestBody Voucher voucher) {
+        if (voucher.getUsedCount() == null) voucher.setUsedCount(0);
+        if (voucher.getActive() == null) voucher.setActive(true);
+        Voucher saved = voucherRepository.save(voucher);
+        return ResponseEntity.ok(saved);
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<Voucher> updateVoucher(@PathVariable Long id, @RequestBody Voucher voucherDetails) {
+        return voucherRepository.findById(id).map(voucher -> {
+            voucher.setCode(voucherDetails.getCode());
+            voucher.setDescription(voucherDetails.getDescription());
+            voucher.setVoucherType(voucherDetails.getVoucherType());
+            voucher.setDiscountType(voucherDetails.getDiscountType());
+            voucher.setDiscountValue(voucherDetails.getDiscountValue());
+            voucher.setMaxDiscountAmount(voucherDetails.getMaxDiscountAmount());
+            voucher.setMinOrderAmount(voucherDetails.getMinOrderAmount());
+            voucher.setStartDate(voucherDetails.getStartDate());
+            voucher.setEndDate(voucherDetails.getEndDate());
+            voucher.setUsageLimit(voucherDetails.getUsageLimit());
+            voucher.setActive(voucherDetails.getActive());
+            return ResponseEntity.ok(voucherRepository.save(voucher));
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteVoucher(@PathVariable Long id) {
+        if (voucherRepository.existsById(id)) {
+            voucherRepository.deleteById(id);
+            return ResponseEntity.ok().build();
+        }
+        return ResponseEntity.notFound().build();
+    }
+
     @GetMapping("/validate")
     public ResponseEntity<?> validateVoucher(
             @RequestParam String code,

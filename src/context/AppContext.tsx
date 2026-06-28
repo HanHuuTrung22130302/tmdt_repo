@@ -83,9 +83,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
           avatar: (response as any).avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${response.email}`,
           createdAt: new Date(),
         };
-
-        const userData = baseUserData as User;
-
         setUser(userData);
         
         // Lưu thông tin vào localStorage để duy trì phiên đăng nhập khi F5/chuyển trang

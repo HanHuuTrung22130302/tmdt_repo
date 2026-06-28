@@ -75,6 +75,16 @@ public class AdminController {
         return ResponseEntity.ok("Report resolved and listing rejected.");
     }
 
+    // Cảnh cáo người dùng (vi phạm nhẹ) -> Không gỡ bài
+    @PutMapping("/reports/{id}/warn")
+    public ResponseEntity<String> warnUser(
+            @PathVariable Long id,
+            @RequestParam Long adminId
+    ) {
+        reportService.warnUser(id, adminId);
+        return ResponseEntity.ok("User warned and report resolved.");
+    }
+
     // Bỏ qua báo cáo (báo cáo sai)
     @PutMapping("/reports/{id}/dismiss")
     public ResponseEntity<String> dismissReport(
