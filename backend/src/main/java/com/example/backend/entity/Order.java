@@ -60,7 +60,23 @@ public class Order {
 
     private String shippingAddress;
 
+    private Integer toDistrictId;
+
+    private String toWardCode;
+
     private String note;
+
+    private String shippingCarrier;
+
+    private String shippingCode;
+
+    private BigDecimal shippingFee;
+
+    @ManyToOne
+    @JoinColumn(name = "voucher_id")
+    private Voucher voucher;
+
+    private BigDecimal discountAmount;
 
     @Enumerated(EnumType.STRING)
     private OrderStatus status;
