@@ -79,8 +79,13 @@ export default function GoogleSignInButton({
 
       window.location.href = '/';
     } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : (mode === 'register' ? 'Google registration failed' : 'Google login failed');
       console.error('Google auth error', err);
-      alert(mode === 'register' ? 'Google registration failed' : 'Google login failed');
+      alert(errorMessage);
+
+      if (mode === 'register' && /already exists|please log in|đã tồn tại/i.test(errorMessage)) {
+        window.location.href = '/login';
+      }
     }
   };
 

@@ -379,10 +379,10 @@ export default function ProfilePage() {
 
                 {notifications.length > 0 ? notifications.map(notification => (
                   <div key={notification.id} className="flex items-start gap-4 p-4 rounded-2xl bg-gray-50">
-                    <div className={`w-3 h-3 rounded-full mt-2 flex-shrink-0 ${notification.type === 'SUCCESS' ? 'bg-green-500' : notification.type === 'DANGER' ? 'bg-red-500' : 'bg-blue-500'}`} />
+                    <div className={`w-3 h-3 rounded-full mt-2 flex-shrink-0 ${notification.type === 'SUCCESS' ? 'bg-green-500' : notification.type === 'DANGER' ? 'bg-red-500' : notification.type === 'WARNING' ? 'bg-orange-500' : 'bg-blue-500'}`} />
                     <div>
                       <p className="font-medium text-gray-900">
-                        {notification.type === 'SUCCESS' ? 'Bài đăng đã được duyệt' : notification.type === 'DANGER' ? 'Từ chối tin đăng' : 'Thông báo'}
+                        {notification.type === 'SUCCESS' ? 'Bài đăng đã được duyệt' : notification.type === 'DANGER' ? 'Bài đăng bị gỡ' : notification.type === 'WARNING' ? 'Cảnh cáo vi phạm' : 'Thông báo'}
                       </p>
                       <p className="text-gray-500 text-sm mt-1">
                         {notification.message}

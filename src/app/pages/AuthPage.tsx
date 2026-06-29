@@ -39,21 +39,19 @@ export default function AuthPage() {
       setLoading(true);
       setError('');
 
-      // Gọi login qua context để đồng bộ trạng thái đăng nhập và lưu localStorage
       const userData = await login(formData.email, formData.password);
+      
       console.log('Đăng nhập thành công, user data:', userData);
-
       alert('Đăng nhập thành công!');
       
-      // Phân luồng chuẩn xác theo role
-      if (userData.role === 'admin') {
-        navigate('/admin'); // Admin thì tiến vào trang quản trị
+      if (userData.role && userData.role.toUpperCase() === 'ADMIN' || userData.role === 'admin') {
+        navigate('/admin'); // Tiến vào trang quản trị
       } else {
-        navigate('/');      // Người dùng thường thì quay về trang chủ
+        navigate('/');      // Quay về trang chủ
       }
 
     } catch (err: any) {
-      const errorMessage = err.message || 'Đăng nhập thất bại';
+      const errorMessage = err.message || 'Sai tài khoản hoặc mật khẩu!';
       console.error('Login error:', errorMessage);
       setError(errorMessage);
     } finally {

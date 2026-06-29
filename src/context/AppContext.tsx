@@ -40,6 +40,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const loadUserFromStorage = async () => {
       try {
         const userData = await getCurrentUser();
+        
+        // Đồng bộ dữ liệu để trang giao diện dùng trường nào cũng chạy được
+        if (userData && !('displayName' in userData) && 'fullName' in userData) {
+          (userData as any).displayName = (userData as any).fullName;
+        }
+        
         setUser(userData);
       } catch (error) {
         console.error('Failed to load user from storage:', error);
@@ -58,12 +64,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       
       console.log('Login response:', response);
       
-      // Kiểm tra nếu login fail
       if (!response.success) {
         throw new Error(response.message || 'Login failed');
       }
 
-      // Response là AuthResponse object với id, fullName, email
       if (response.id && response.email && response.fullName) {
         // Ép kiểu role về dạng 'admin' hoặc 'user' cho phù hợp với kiểu User
         const rawRole = (response as any).role || 'user';
@@ -79,9 +83,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
           avatar: (response as any).avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${response.email}`,
           createdAt: new Date(),
         };
-
         setUser(userData);
+        
+        // Lưu thông tin vào localStorage để duy trì phiên đăng nhập khi F5/chuyển trang
         localStorage.setItem('userId', response.id.toString());
+
         localStorage.setItem('authToken', response.email); // Dùng tạm email làm token cho login thường
 
         return userData;
@@ -97,6 +103,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const logout = () => {
     setUser(null);
+    localStorage.removeItem('userId');
+    localStorage.removeItem('authToken');
     logoutService();
   };
 

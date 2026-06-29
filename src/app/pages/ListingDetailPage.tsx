@@ -9,6 +9,7 @@ import { CONDITIONS } from '../../utils/constants';
 import { Listing } from '../../types';
 import { listingService } from '../../services/listingService';
 import React from 'react';
+import { ReportModal } from '../components/listings/ReportModal';
 
 
 export default function ListingDetailPage() {
@@ -27,6 +28,7 @@ export default function ListingDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
 
   // 2. Gọi API để lấy chi tiết 1 sản phẩm từ Spring Boot
   const [similarListings, setSimilarListings] = useState<Listing[]>([]);
@@ -344,6 +346,14 @@ export default function ListingDetailPage() {
                     )}
                   </>
                 )}
+
+                <button
+                  onClick={() => setIsReportModalOpen(true)}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2 mt-2 text-red-600 font-medium hover:bg-red-50 rounded-lg transition-colors border border-red-200"
+                >
+                  <Flag className="w-4 h-4" />
+                  Báo cáo bài viết
+                </button>
               </div>
 
             </div>
@@ -383,6 +393,14 @@ export default function ListingDetailPage() {
           </div>
         )}
       </div>
+
+      {listing && (
+        <ReportModal
+          isOpen={isReportModalOpen}
+          onClose={() => setIsReportModalOpen(false)}
+          listingId={listing.id}
+        />
+      )}
     </div>
   );
 }
