@@ -19,6 +19,9 @@ type ListingResponse = {
   condition: string;
   viewsCount: number;
   isBoosted: boolean;
+  boostPackageName?: string;
+  orderStatus?: string;
+  activeOrderId?: number;
 };
 
 export default function MyListingsPage() {
@@ -27,12 +30,38 @@ export default function MyListingsPage() {
   // States quản lý dữ liệu thực tế từ API
   const [myListings, setMyListings] = useState<ListingResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [pageMap, setPageMap] = useState<Record<number, number>>({});
   
   // States quản lý phân trang
   const [currentPage, setCurrentPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
+
+  const handleRepublish = async (listingId: number) => {
+    const userId = localStorage.getItem('userId');
+    if (!userId) return;
+
+    if (window.confirm('Bạn có chắc chắn muốn đăng lại tin này lên trang chủ không?')) {
+      try {
+        const response = await fetch(`http://localhost:8080/api/listings/${listingId}/republish?userId=${userId}`, {
+          method: 'POST'
+        });
+        if (response.ok) {
+          alert('Đăng lại tin thành công!');
+          // Tải lại trang hiện tại bằng cách reload nhẹ hoặc cập nhật state
+          window.location.reload();
+        } else {
+          alert('Đăng lại tin thất bại!');
+        }
+      } catch (error) {
+        console.error(error);
+        alert('Lỗi đăng lại tin!');
+      }
+    }
+  };
+
   const handleDelete = async (listingId: number) => {
+
     const userId = localStorage.getItem('userId');
     if (!userId) return;
 
@@ -76,6 +105,25 @@ export default function MyListingsPage() {
 
     fetchMyListings();
   }, [navigate, currentPage]);
+
+  useEffect(() => {
+    myListings.forEach(async (listing) => {
+      if (listing.status === 'APPROVED' && !listing.isBoosted) {
+        try {
+          const res = await fetch(`http://localhost:8080/api/listings/${listing.id}/page-number`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data.displayPage !== undefined && data.displayPage > 0) {
+              setPageMap(prev => ({ ...prev, [listing.id]: data.displayPage }));
+            }
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      }
+    });
+  }, [myListings]);
+
 
   // Thống kê dựa trên dữ liệu hiện tại
   const stats = {
@@ -164,14 +212,38 @@ export default function MyListingsPage() {
                 APPROVED: 'bg-green-100 text-green-800',
                 PENDING_APPROVAL: 'bg-yellow-100 text-yellow-800',
                 REJECTED: 'bg-red-100 text-red-800',
-                SOLD: 'bg-gray-100 text-gray-800'
+                SOLD: 'bg-gray-100 text-gray-800',
+                HIDDEN: 'bg-indigo-100 text-indigo-800'
               };
 
               const statusLabels: Record<string, string> = {
                 APPROVED: 'Đã duyệt',
                 PENDING_APPROVAL: 'Chờ duyệt',
                 REJECTED: 'Bị từ chối',
-                SOLD: 'Đã bán'
+                SOLD: 'Đã bán',
+                HIDDEN: 'Đã ẩn'
+              };
+
+              const getListingStatusBadge = (item: ListingResponse) => {
+                if (item.status === 'HIDDEN' && item.orderStatus) {
+                  switch (item.orderStatus) {
+                    case 'PENDING_PAYMENT':
+                      return <span className="px-2 py-1 bg-yellow-100 text-yellow-800 text-xs rounded-full font-semibold">Chờ thanh toán (Đã đặt)</span>;
+                    case 'PAID_HOLDING':
+                      return <span className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded-full font-semibold">Chờ giao hàng</span>;
+                    case 'SHIPPING':
+                      return <span className="px-2 py-1 bg-orange-100 text-orange-800 text-xs rounded-full font-semibold">Đang vận chuyển</span>;
+                    case 'CANCELLED':
+                      return <span className="px-2 py-1 bg-red-100 text-red-800 text-xs rounded-full font-semibold">Đơn hàng bị hủy (Bom hàng)</span>;
+                    case 'COMPLETED':
+                      return <span className="px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full font-semibold">Đã bán thành công</span>;
+                  }
+                }
+                return (
+                  <span className={`px-2 py-1 ${statusColors[item.status] || 'bg-gray-100'} text-xs rounded-full font-medium`}>
+                    {statusLabels[item.status] || item.status}
+                  </span>
+                );
               };
 
               const displayImage = listing.thumbnailUrl || (listing.images?.length > 0 ? listing.images[0] : '');
@@ -209,14 +281,18 @@ export default function MyListingsPage() {
                       >
                         {listing.title}
                       </Link>
-                      <div className="flex flex-wrap gap-2 mb-3">
+                      <div className="flex flex-wrap gap-2 mb-3 items-center">
                         <span className={`px-2 py-1 ${conditionInfo?.color || 'bg-gray-100'} text-xs rounded-full`}>
                           {conditionInfo?.label || listing.condition || 'Không xác định'}
                         </span>
-                        <span className={`px-2 py-1 ${statusColors[listing.status] || 'bg-gray-100'} text-xs rounded-full font-medium`}>
-                          {statusLabels[listing.status] || listing.status}
-                        </span>
+                        {getListingStatusBadge(listing)}
+                        {pageMap[listing.id] && (
+                          <span className="px-2 py-1 bg-blue-50 text-blue-600 text-xs rounded-full font-semibold">
+                            Trang chủ: Trang {pageMap[listing.id]}
+                          </span>
+                        )}
                       </div>
+
                       <div className="flex flex-wrap gap-2 text-xs text-gray-600">
                         <span className="px-2 py-1 bg-gray-100 rounded">{listing.cpu || 'N/A'}</span>
                         <span className="px-2 py-1 bg-gray-100 rounded">{listing.ram || 'N/A'}</span>
@@ -243,30 +319,60 @@ export default function MyListingsPage() {
 
                     {/* Actions */}
                     <div className="md:col-span-2 flex md:flex-col gap-2">
-                      <Link
-                        to={`/edit-listing/${listing.id}`}
-                        className="flex items-center justify-center gap-2 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
-                      >
-                        <Edit className="w-4 h-4" />
-                        <span className="text-sm">Sửa</span>
-                      </Link>
-                      {!listing.isBoosted && listing.status === 'APPROVED' && (
-                        <Link
-                          to={`/pricing?listingId=${listing.id}`}
-                          className="flex items-center justify-center gap-2 px-4 py-2 bg-gradient-to-r from-yellow-400 to-orange-500 text-white rounded-lg hover:from-yellow-500 hover:to-orange-600 transition-all"
-                        >
-                          <Zap className="w-4 h-4" />
-                          <span className="text-sm">Đẩy tin</span>
-                        </Link>
-                      )}
+                      {listing.status === 'HIDDEN' && listing.orderStatus === 'CANCELLED' ? (
+                        /* Đơn hàng bị hủy (Bom hàng) -> Cho phép Đăng lại hoặc Xóa */
+                        <>
+                          <button
+                            onClick={() => handleRepublish(listing.id)}
+                            className="flex items-center justify-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors font-semibold cursor-pointer"
+                          >
+                            <Zap className="w-4 h-4" />
+                            <span className="text-sm">Đăng lại</span>
+                          </button>
+                          
+                          <button
+                            onClick={() => handleDelete(listing.id)}
+                            className="flex items-center justify-center gap-2 px-4 py-2 border border-red-300 text-red-600 rounded-lg hover:bg-red-50 transition-colors font-semibold cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                            <span className="text-sm">Xóa</span>
+                          </button>
+                        </>
+                      ) : listing.status === 'HIDDEN' && listing.orderStatus && listing.orderStatus !== 'COMPLETED' ? (
+                        /* Đang có giao dịch hoạt động (Đang vận chuyển, Chờ thanh toán...) -> Khóa các thao tác */
+                        <div className="p-3 bg-gray-50 border border-gray-200 text-gray-500 rounded-lg text-center text-xs font-semibold">
+                          Tin đang khóa do có giao dịch
+                        </div>
+                      ) : (
+                        /* Trạng thái bình thường */
+                        <>
+                          <Link
+                            to={`/edit-listing/${listing.id}`}
+                            className="flex items-center justify-center gap-2 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors text-center"
+                          >
+                            <Edit className="w-4 h-4" />
+                            <span className="text-sm font-semibold">Sửa</span>
+                          </Link>
+                          
+                          {!listing.isBoosted && listing.status === 'APPROVED' && (
+                            <Link
+                              to={`/pricing?listingId=${listing.id}`}
+                              className="flex items-center justify-center gap-2 px-4 py-2 bg-gradient-to-r from-yellow-400 to-orange-500 text-white rounded-lg hover:from-yellow-500 hover:to-orange-600 transition-all text-center"
+                            >
+                              <Zap className="w-4 h-4" />
+                              <span className="text-sm font-semibold">Đẩy tin</span>
+                            </Link>
+                          )}
 
-                      <button 
-                        onClick={() => handleDelete(listing.id) /* listing.id hoặc listingId tùy biến map của bạn */}
-                        className="flex items-center justify-center gap-2 px-4 py-2 border border-red-300 text-red-600 rounded-lg hover:bg-red-50 transition-colors"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                        <span className="text-sm">Xóa</span>
-                      </button>
+                          <button 
+                            onClick={() => handleDelete(listing.id)}
+                            className="flex items-center justify-center gap-2 px-4 py-2 border border-red-300 text-red-600 rounded-lg hover:bg-red-50 transition-colors font-semibold cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                            <span className="text-sm">Xóa</span>
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>

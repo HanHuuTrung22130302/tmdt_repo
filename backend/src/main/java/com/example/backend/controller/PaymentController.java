@@ -427,6 +427,13 @@ public void paymentReturn(
 
     orderRepository.save(order);
 
+    Listing listing = order.getListing();
+    if (listing != null) {
+        listing.setStatus(com.example.backend.enums.ListingStatus.APPROVED);
+        listingRepository.save(listing);
+    }
+
+
     response.sendRedirect(
             "http://localhost:5173/payment-failed"
     );
@@ -465,6 +472,12 @@ public void paymentReturn(
 
         orderRepository.save(order);
 
+        Listing listing = order.getListing();
+        if (listing != null) {
+            listing.setStatus(com.example.backend.enums.ListingStatus.SOLD);
+            listingRepository.save(listing);
+        }
+
         return "Đã chuyển tiền cho seller";
     }
-}
+}

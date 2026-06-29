@@ -89,7 +89,11 @@ public class Listing {
     @OneToMany(mappedBy = "listing", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ListingReport> reports = new ArrayList<>();
 
+    @OneToMany(mappedBy = "listing", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Order> orders = new ArrayList<>();
+
     @CreationTimestamp
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 

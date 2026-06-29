@@ -79,4 +79,27 @@ public class ListingController {
     ) {
         return ResponseEntity.ok(listingService.getMyListings(userId, pageable));
     }
-}
+
+    // Lấy số trang hiện tại của tin đăng ở trang chủ
+    @GetMapping("/{id}/page-number")
+    public ResponseEntity<java.util.Map<String, Object>> getListingPageNumber(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "12") int size
+    ) {
+        return ResponseEntity.ok(listingService.getListingPageNumber(id, size));
+    }
+
+    // Đăng lại tin (khi bị bom hàng)
+    @PostMapping("/{id}/republish")
+    public ResponseEntity<?> republishListing(
+            @PathVariable Long id,
+            @RequestParam Long userId
+    ) {
+        try {
+            ListingResponse response = listingService.republishListing(id, userId);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body("Lỗi: " + e.getMessage());
+        }
+    }
+}

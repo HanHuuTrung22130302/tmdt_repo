@@ -37,7 +37,10 @@ public class ListingResponse {
     private Integer viewsCount;
     private Boolean isBoosted;
     private String boostPackageName;
+    private String orderStatus;
+    private Long activeOrderId;
     private LocalDateTime createdAt;
+
 
     @Getter
     @Builder
@@ -91,6 +94,19 @@ public class ListingResponse {
             }
         }
 
+        // Lấy trạng thái đơn hàng hoạt động mới nhất (nếu có)
+        String orderStatus = null;
+        Long activeOrderId = null;
+        if (listing.getOrders() != null && !listing.getOrders().isEmpty()) {
+            com.example.backend.entity.Order latestOrder = listing.getOrders().stream()
+                    .max(java.util.Comparator.comparing(com.example.backend.entity.Order::getId))
+                    .orElse(null);
+            if (latestOrder != null) {
+                orderStatus = latestOrder.getStatus().name();
+                activeOrderId = latestOrder.getId();
+            }
+        }
+
         return ListingResponse.builder()
                 .id(listing.getId())
                 .title(listing.getTitle())
@@ -114,8 +130,11 @@ public class ListingResponse {
                 .viewsCount(listing.getViewsCount())
                 .isBoosted(listing.getIsBoosted())
                 .boostPackageName(boostPackageName)
+                .orderStatus(orderStatus)
+                .activeOrderId(activeOrderId)
                 .createdAt(listing.getCreatedAt())
                 .build();
+
     }
 
 }

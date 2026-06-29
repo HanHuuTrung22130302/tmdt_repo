@@ -164,7 +164,7 @@ export default function CheckoutPage() {
     setVoucherMessage('');
 
     if (selectedDistrict && wardCode) {
-      fetch(`http://localhost:8080/api/ghn/fee?toDistrictId=${selectedDistrict}&toWardCode=${wardCode}`)
+      fetch(`http://localhost:8080/api/ghn/fee?listingId=${id}&toDistrictId=${selectedDistrict}&toWardCode=${wardCode}`)
         .then(res => res.json())
         .then(data => {
           if (data.code === 200 && data.data) {
@@ -173,6 +173,7 @@ export default function CheckoutPage() {
         })
         .catch(err => console.error(err));
     }
+
   };
 
   const handleApplyVoucher = () => {
@@ -320,17 +321,34 @@ export default function CheckoutPage() {
             <div className="bg-white rounded-2xl shadow-sm p-6">
 
               <div className="flex items-center gap-2 mb-6">
-
                 <Truck className="w-6 h-6 text-blue-600" />
-
                 <h2 className="text-2xl font-bold">
-
                   Thông tin giao hàng
-
                 </h2>
               </div>
 
+              {/* SELLER SOURCE LOCATION CARD */}
+              <div className="p-4 bg-blue-50/40 border border-blue-100 rounded-xl mb-6 space-y-2">
+                <div className="text-xs font-bold text-blue-600 uppercase tracking-wider">
+                  Địa điểm gửi hàng (Người bán)
+                </div>
+                <div className="text-sm font-bold text-gray-800">
+                  {listing.seller?.fullName || 'Người bán laptop'}
+                </div>
+                <div className="text-xs text-gray-600 flex items-center gap-1.5">
+                  <Phone className="w-3.5 h-3.5 text-gray-400" /> {listing.contactPhone || listing.seller?.phone || 'N/A'}
+                </div>
+                <div className="text-xs text-gray-600 flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-gray-400" /> {listing.location || listing.seller?.address || 'N/A'}
+                </div>
+              </div>
+
+              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-4 border-t pt-4">
+                Địa điểm nhận hàng (Người mua)
+              </div>
+
               <div className="space-y-4">
+
 
                 <div>
 

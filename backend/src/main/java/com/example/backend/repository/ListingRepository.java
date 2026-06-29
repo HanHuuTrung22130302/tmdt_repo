@@ -7,6 +7,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor; 
 
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 
 public interface ListingRepository extends JpaRepository<Listing, Long>, JpaSpecificationExecutor<Listing> {
@@ -18,4 +20,11 @@ public interface ListingRepository extends JpaRepository<Listing, Long>, JpaSpec
     Page<Listing> findBySellerId(Long sellerId, Pageable pageable);
 
     long countByStatus(ListingStatus status);
-}
+
+    @Query("SELECT COUNT(l) FROM Listing l WHERE l.status = :status AND l.isBoosted = :isBoosted AND l.createdAt > :createdAt")
+    long countByStatusAndIsBoostedAndCreatedAtAfter(
+            @Param("status") ListingStatus status,
+            @Param("isBoosted") Boolean isBoosted,
+            @Param("createdAt") java.time.LocalDateTime createdAt
+    );
+}

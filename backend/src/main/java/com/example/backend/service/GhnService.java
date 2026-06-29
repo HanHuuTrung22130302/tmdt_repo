@@ -117,17 +117,119 @@ public class GhnService {
         }
     }
 
-    public String calculateFee(int toDistrictId, String toWardCode) {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.example.backend.repository.ListingRepository listingRepository;
+
+    public int[] resolveSellerLocation(Long listingId) {
+        // Default values: District 1454, Ward 20101 (District 12, HCMC)
+        int[] locationIds = new int[]{1454, 20101}; 
+        if (listingId == null) {
+            return locationIds;
+        }
+        
+        try {
+            com.example.backend.entity.Listing listing = listingRepository.findById(listingId).orElse(null);
+            if (listing == null || listing.getLocation() == null || listing.getLocation().trim().isEmpty()) {
+                return locationIds;
+            }
+            
+            String loc = listing.getLocation().toLowerCase();
+            
+            // 1. Resolve Province ID
+            int provinceId = 0;
+            String provincesJson = getProvinces();
+            com.fasterxml.jackson.databind.JsonNode root = new com.fasterxml.jackson.databind.ObjectMapper().readTree(provincesJson);
+            if (root.has("data") && root.get("data").isArray()) {
+                for (com.fasterxml.jackson.databind.JsonNode pNode : root.get("data")) {
+                    String pName = pNode.get("ProvinceName").asText().toLowerCase();
+                    if (loc.contains(pName) || pName.contains(loc)) {
+                        provinceId = pNode.get("ProvinceID").asInt();
+                        break;
+                    }
+                }
+            }
+            
+            if (provinceId == 0) {
+                // Fallback detection for common names
+                if (loc.contains("hà nội") || loc.contains("ha noi")) {
+                    provinceId = 201; // Hà Nội
+                } else if (loc.contains("hồ chí minh") || loc.contains("tphcm") || loc.contains("hcm")) {
+                    provinceId = 202; // TP HCM
+                } else if (loc.contains("đà nẵng") || loc.contains("da nang")) {
+                    provinceId = 203; // Đà Nẵng
+                }
+            }
+            
+            if (provinceId == 0) {
+                return locationIds; // Cannot resolve province
+            }
+            
+            // 2. Resolve District ID
+            int districtId = 0;
+            String districtsJson = getDistricts(provinceId);
+            com.fasterxml.jackson.databind.JsonNode dRoot = new com.fasterxml.jackson.databind.ObjectMapper().readTree(districtsJson);
+            if (dRoot.has("data") && dRoot.get("data").isArray()) {
+                for (com.fasterxml.jackson.databind.JsonNode dNode : dRoot.get("data")) {
+                    String dName = dNode.get("DistrictName").asText().toLowerCase();
+                    String cleanDName = dName.replace("quận", "").replace("huyện", "").replace("thị xã", "").replace("thành phố", "").trim();
+                    if (loc.contains(dName) || (!cleanDName.isEmpty() && loc.contains(cleanDName))) {
+                        districtId = dNode.get("DistrictID").asInt();
+                        break;
+                    }
+                }
+            }
+            
+            if (districtId == 0) {
+                return locationIds; // Cannot resolve district
+            }
+            locationIds[0] = districtId;
+            
+            // 3. Resolve Ward Code
+            String wardCode = "";
+            String wardsJson = getWards(districtId);
+            com.fasterxml.jackson.databind.JsonNode wRoot = new com.fasterxml.jackson.databind.ObjectMapper().readTree(wardsJson);
+            if (wRoot.has("data") && wRoot.get("data").isArray()) {
+                for (com.fasterxml.jackson.databind.JsonNode wNode : wRoot.get("data")) {
+                    String wName = wNode.get("WardName").asText().toLowerCase();
+                    String cleanWName = wName.replace("phường", "").replace("xã", "").replace("thị trấn", "").trim();
+                    if (loc.contains(wName) || (!cleanWName.isEmpty() && loc.contains(cleanWName))) {
+                        wardCode = wNode.get("WardCode").asText();
+                        break;
+                    }
+                }
+            }
+            
+            if (!wardCode.isEmpty()) {
+                locationIds[1] = Integer.parseInt(wardCode);
+            }
+            
+        } catch (Exception e) {
+            System.err.println("Error resolving GHN location for listing: " + e.getMessage());
+        }
+        
+        return locationIds;
+    }
+
+    public String calculateFee(Long listingId, int toDistrictId, String toWardCode) {
         if (!isConfigured()) {
             // Mock static fee based on district code
             int fee = (toDistrictId > 2000) ? 35000 : 25000;
             return "{\"code\":200,\"message\":\"Success\",\"data\":{\"total\":" + fee + "}}";
         }
+        
+        // Resolve seller location dynamically from listing address
+        int fromDistrictId = 1454;
+        String fromWardCode = "20101";
+        if (listingId != null) {
+            int[] sellerLoc = resolveSellerLocation(listingId);
+            fromDistrictId = sellerLoc[0];
+            fromWardCode = String.valueOf(sellerLoc[1]);
+        }
+        
         try {
-            // standard Shop location is District 1454, Ward 20101
             String jsonBody = "{" +
-                    "\"from_district_id\":1454," +
-                    "\"from_ward_code\":\"20101\"," +
+                    "\"from_district_id\":" + fromDistrictId + "," +
+                    "\"from_ward_code\":\"" + fromWardCode + "\"," +
                     "\"to_district_id\":" + toDistrictId + "," +
                     "\"to_ward_code\":\"" + toWardCode + "\"," +
                     "\"weight\":1500," +
@@ -149,6 +251,7 @@ public class GhnService {
             return "{\"code\":500,\"message\":\"" + e.getMessage() + "\"}";
         }
     }
+
 
     public String createShippingOrder(Order order) {
         if (!isConfigured()) {
