@@ -7,7 +7,9 @@ import {
 import { useApp } from '../../context/AppContext';
 import { CONDITIONS } from '../../utils/constants';
 import { Listing } from '../../types';
+import { listingService } from '../../services/listingService';
 import React from 'react';
+
 
 export default function ListingDetailPage() {
   const { id } = useParams();
@@ -112,7 +114,25 @@ export default function ListingDetailPage() {
     alert('Đã thêm vào danh sách so sánh');
   };
 
+  const isOwnListing = !!(user && (
+    user.id.toString() === listing.userId?.toString() || 
+    user.id.toString() === listing.seller?.id?.toString()
+  ));
+
+  const handleDelete = async () => {
+    if (!user) return;
+    if (!confirm('Bạn có chắc chắn muốn xóa tin đăng này?')) return;
+    try {
+      await listingService.deleteListing(listing.id, user.id);
+      alert('Xóa tin đăng thành công!');
+      navigate('/my-listings');
+    } catch (err: any) {
+      alert('Xóa tin đăng thất bại: ' + err.message);
+    }
+  };
+
   return (
+
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-7xl mx-auto px-4 py-8">
         <div className="mb-6">
@@ -260,42 +280,72 @@ export default function ListingDetailPage() {
               </div>
 
               <div className="bg-white rounded-lg shadow-sm p-6 space-y-3">
-              <button
-  onClick={() => {
+                {isOwnListing ? (
+                  <>
+                    <div className="p-3 bg-blue-50 text-blue-800 text-sm rounded-lg mb-2 font-medium text-center">
+                      Tin đăng của bạn
+                    </div>
+                    
+                    <Link
+                      to={`/edit-listing/${listing.id}`}
+                      className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition-colors text-center"
+                    >
+                      Sửa tin
+                    </Link>
 
-    if (!isAuthenticated) {
+                    {!listing.isBoosted && (
+                      <Link
+                        to={`/pricing?listingId=${listing.id}`}
+                        className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-gradient-to-r from-yellow-400 to-orange-500 text-white font-semibold rounded-lg hover:from-yellow-500 hover:to-orange-600 transition-all text-center"
+                      >
+                        <Zap className="w-4 h-4 fill-white" />
+                        Đẩy tin đăng (VIP)
+                      </Link>
+                    )}
 
-      alert('Vui lòng đăng nhập');
+                    <button
+                      onClick={handleDelete}
+                      className="w-full flex items-center justify-center gap-2 px-4 py-3 border border-red-200 text-red-600 font-semibold rounded-lg hover:bg-red-50 transition-colors cursor-pointer"
+                    >
+                      Xóa tin
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      onClick={() => {
+                        if (!isAuthenticated) {
+                          alert('Vui lòng đăng nhập');
+                          return;
+                        }
+                        navigate(`/checkout/${listing.id}`);
+                      }}
+                      className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700 cursor-pointer"
+                    >
+                      Mua ngay
+                    </button>
+                    
+                    <button
+                      onClick={handleChat}
+                      className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-semibold rounded-lg hover:from-blue-700 hover:to-purple-700 transition-all cursor-pointer"
+                    >
+                      <MessageSquare className="w-5 h-5" />
+                      Chat với người bán
+                    </button>
 
-      return;
-    }
-
-    navigate(`/checkout/${listing.id}`);
-  }}
-  className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700"
->
-
-  Mua ngay
-
-</button>
-                <button
-                  onClick={handleChat}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-semibold rounded-lg hover:from-blue-700 hover:to-purple-700 transition-all"
-                >
-                  <MessageSquare className="w-5 h-5" />
-                  Chat với người bán
-                </button>
-
-                {listing.contactPhone && (
-                  <a
-                    href={`tel:${listing.contactPhone}`}
-                    className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors"
-                  >
-                    <Phone className="w-5 h-5" />
-                    Gọi điện
-                  </a>
+                    {listing.contactPhone && (
+                      <a
+                        href={`tel:${listing.contactPhone}`}
+                        className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors text-center"
+                      >
+                        <Phone className="w-5 h-5" />
+                        Gọi điện
+                      </a>
+                    )}
+                  </>
                 )}
               </div>
+
             </div>
           </div>
         </div>
