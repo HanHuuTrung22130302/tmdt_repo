@@ -238,4 +238,44 @@ public class ListingService {
                 return Sort.by(Sort.Direction.DESC, "createdAt");
         }
     }
+
+    @Transactional
+    public ListingResponse republishListing(Long listingId, Long userId) {
+        Listing listing = listingRepository.findById(listingId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy tin đăng"));
+
+        if (!listing.getSeller().getId().equals(userId)) {
+            throw new RuntimeException("Bạn không có quyền đăng lại tin này");
+        }
+
+        listing.setStatus(ListingStatus.APPROVED);
+        listing.setUpdatedAt(LocalDateTime.now());
+        Listing savedListing = listingRepository.save(listing);
+        return ListingResponse.fromEntity(savedListing);
+    }
+
+    @Transactional
+    public java.util.Map<String, Object> getListingPageNumber(Long id, int size) {
+        Listing listing = listingRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy tin đăng"));
+
+        if (listing.getStatus() != ListingStatus.APPROVED) {
+            return java.util.Map.of("page", -1, "message", "Tin đăng chưa được duyệt hoặc đã ẩn");
+        }
+
+        // Mặc định tính theo danh sách tin thường (isBoosted = false), sắp xếp newest (createdAt DESC)
+        long count = listingRepository.countByStatusAndIsBoostedAndCreatedAtAfter(
+                ListingStatus.APPROVED,
+                false,
+                listing.getCreatedAt()
+        );
+
+        long page = count / size; // 0-based page index
+        return java.util.Map.of(
+                "page", page,
+                "position", count,
+                "displayPage", page + 1
+        );
+    }
 }
+

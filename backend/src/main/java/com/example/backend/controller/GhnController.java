@@ -31,9 +31,11 @@ public class GhnController {
 
     @GetMapping(value = "/fee", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> calculateFee(
+            @RequestParam(required = false) Long listingId,
             @RequestParam int toDistrictId,
             @RequestParam String toWardCode
     ) {
-        return ResponseEntity.ok(ghnService.calculateFee(toDistrictId, toWardCode));
+        return ResponseEntity.ok(ghnService.calculateFee(listingId, toDistrictId, toWardCode));
     }
 }
+

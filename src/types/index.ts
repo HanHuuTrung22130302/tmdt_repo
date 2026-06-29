@@ -34,10 +34,13 @@ export interface Listing {
   isBoosted: boolean;
   boostPackageName?: string;
   boostExpiresAt?: Date;
+  orderStatus?: string;
+  activeOrderId?: number;
   createdAt: Date;
   updatedAt: Date;
   seller?: User;
 }
+
 
 export interface Message {
   id: string;

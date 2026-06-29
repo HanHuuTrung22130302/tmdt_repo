@@ -2,7 +2,9 @@ package com.example.backend.controller;
 
 import com.example.backend.entity.*;
 import com.example.backend.enums.OrderStatus;
+import com.example.backend.enums.ListingStatus;
 import com.example.backend.repository.*;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -118,7 +120,11 @@ public class OrderController {
 
         orderRepository.save(order);
 
+        listing.setStatus(ListingStatus.HIDDEN);
+        listingRepository.save(listing);
+
         if (
+
                 "VNPAY".equals(
                         body.get("paymentMethod")
                 )
@@ -246,6 +252,30 @@ public String confirmReceived(
 
     orderRepository.save(order);
 
+    Listing listing = order.getListing();
+    if (listing != null) {
+        listing.setStatus(ListingStatus.SOLD);
+        listingRepository.save(listing);
+    }
+
     return "Đã chuyển tiền cho seller";
 }
+
+@PostMapping("/cancel/{orderId}")
+public String cancelOrder(@PathVariable Long orderId) {
+    Order order = orderRepository.findById(orderId)
+            .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng"));
+    order.setStatus(OrderStatus.CANCELLED);
+    order.setUpdatedAt(LocalDateTime.now());
+    orderRepository.save(order);
+
+    Listing listing = order.getListing();
+    if (listing != null) {
+        listing.setStatus(ListingStatus.HIDDEN);
+        listingRepository.save(listing);
+    }
+
+    return "Đơn hàng đã được hủy thành công";
+}
+
 }
