@@ -4,6 +4,10 @@ import re
 from flask import Flask, request, jsonify
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
+# pip install flask
+# pip install scikit-learn
+# pip install pandas
+# pip install numpy
 
 sessions_context = {}
 

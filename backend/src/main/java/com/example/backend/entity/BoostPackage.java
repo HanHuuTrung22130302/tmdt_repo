@@ -35,6 +35,17 @@ public class BoostPackage {
     @Column(name = "is_active", nullable = false)
     private Boolean isActive = true;
 
+    @Column(length = 50)
+    private String code;
+
+    @Column(length = 100)
+    private String color;
+
+    @Column(columnDefinition = "TEXT")
+    private String features;
+
+    private Integer level;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
@@ -42,4 +53,4 @@ public class BoostPackage {
     @UpdateTimestamp
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
-}
+}

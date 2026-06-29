@@ -255,11 +255,11 @@ export default function MyListingsPage() {
                           to={`/pricing?listingId=${listing.id}`}
                           className="flex items-center justify-center gap-2 px-4 py-2 bg-gradient-to-r from-yellow-400 to-orange-500 text-white rounded-lg hover:from-yellow-500 hover:to-orange-600 transition-all"
                         >
-
                           <Zap className="w-4 h-4" />
                           <span className="text-sm">Đẩy tin</span>
                         </Link>
                       )}
+
                       <button 
                         onClick={() => handleDelete(listing.id) /* listing.id hoặc listingId tùy biến map của bạn */}
                         className="flex items-center justify-center gap-2 px-4 py-2 border border-red-300 text-red-600 rounded-lg hover:bg-red-50 transition-colors"

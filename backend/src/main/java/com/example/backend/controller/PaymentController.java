@@ -1,24 +1,34 @@
 package com.example.backend.controller;
 
 import com.example.backend.config.VNPAYConfig;
-import com.example.backend.entity.*;
-import com.example.backend.enums.BoostStatus;
+import com.example.backend.entity.Listing;
+import com.example.backend.entity.Order;
+import com.example.backend.entity.Payment;
+import com.example.backend.entity.User;
 import com.example.backend.enums.OrderStatus;
-import com.example.backend.repository.*;
+import com.example.backend.repository.ListingRepository;
+import com.example.backend.repository.OrderRepository;
+import com.example.backend.repository.PaymentRepository;
+import com.example.backend.repository.UserRepository;
 
 import jakarta.servlet.http.HttpServletRequest;
-
 
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.web.bind.annotation.*;
 
+import org.springframework.http.ResponseEntity;
+import com.example.backend.entity.ListingBoost;
+import com.example.backend.entity.BoostPackage;
+import com.example.backend.repository.BoostPackageRepository;
+import com.example.backend.repository.ListingBoostRepository;
 import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+
 
 @RestController
 @RequestMapping("/api/payment")
@@ -36,12 +46,111 @@ public class PaymentController {
 
     private final VNPAYConfig vnpayConfig;
 
-    private final ListingBoostRepository listingBoostRepository;
-
     private final BoostPackageRepository boostPackageRepository;
 
+    private final ListingBoostRepository listingBoostRepository;
+
+
+    @PostMapping("/boost/create")
+    public ResponseEntity<?> createBoostPayment(
+            @RequestParam Long userId,
+            @RequestParam Long listingId,
+            @RequestParam String packageCode,
+            HttpServletRequest request
+    ) throws Exception {
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy người dùng"));
+
+        Listing listing = listingRepository.findById(listingId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy tin đăng"));
+
+        // Phân loại mã gói đẩy tin
+        String normalizedCode = packageCode.toUpperCase();
+        if ("BASIC".equals(normalizedCode)) {
+            normalizedCode = "BASIC";
+        } else if ("PREMIUM".equals(normalizedCode) || "STANDARD".equals(normalizedCode)) {
+            normalizedCode = "STANDARD";
+        } else if ("VIP".equals(normalizedCode)) {
+            normalizedCode = "VIP";
+        }
+
+        BoostPackage boostPackage = boostPackageRepository.findByCode(normalizedCode)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy gói đẩy tin"));
+
+        // Tạo ListingBoost trạng thái PENDING_PAYMENT
+        ListingBoost listingBoost = new ListingBoost();
+        listingBoost.setListing(listing);
+        listingBoost.setUser(user);
+        listingBoost.setBoostPackage(boostPackage);
+        listingBoost.setPricePaid(boostPackage.getPrice());
+        listingBoost.setStartedAt(LocalDateTime.now());
+        listingBoost.setExpiresAt(LocalDateTime.now().plusDays(boostPackage.getDurationDays()));
+        listingBoost.setStatus(com.example.backend.enums.BoostStatus.PENDING_PAYMENT);
+        
+        listingBoostRepository.save(listingBoost);
+
+        String vnp_TxnRef = "BOOST-" + listingBoost.getId();
+        String vnp_IpAddr = request.getRemoteAddr();
+        if (vnp_IpAddr == null || vnp_IpAddr.isEmpty() || "0:0:0:0:0:0:0:1".equals(vnp_IpAddr)) {
+            vnp_IpAddr = "127.0.0.1";
+        }
+        
+        long amount = boostPackage.getPrice().multiply(BigDecimal.valueOf(100)).longValue();
+
+        Map<String, String> vnp_Params = new HashMap<>();
+        vnp_Params.put("vnp_Version", "2.1.0");
+        vnp_Params.put("vnp_Command", "pay");
+        vnp_Params.put("vnp_TmnCode", vnpayConfig.getTmnCode());
+        vnp_Params.put("vnp_Amount", String.valueOf(amount));
+        vnp_Params.put("vnp_CurrCode", "VND");
+        vnp_Params.put("vnp_TxnRef", vnp_TxnRef);
+        vnp_Params.put("vnp_OrderInfo", "Thanh toan goi day tin: " + boostPackage.getName());
+        vnp_Params.put("vnp_OrderType", "other");
+        vnp_Params.put("vnp_Locale", "vn");
+        vnp_Params.put("vnp_ReturnUrl", vnpayConfig.getReturnUrl());
+        vnp_Params.put("vnp_IpAddr", vnp_IpAddr);
+
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+        String vnp_CreateDate = formatter.format(LocalDateTime.now());
+        vnp_Params.put("vnp_CreateDate", vnp_CreateDate);
+
+        List<String> fieldNames = new ArrayList<>(vnp_Params.keySet());
+        Collections.sort(fieldNames);
+
+        StringBuilder hashData = new StringBuilder();
+        StringBuilder query = new StringBuilder();
+        Iterator<String> itr = fieldNames.iterator();
+
+        while (itr.hasNext()) {
+            String fieldName = itr.next();
+            String fieldValue = vnp_Params.get(fieldName);
+            if (fieldValue != null && fieldValue.length() > 0) {
+                hashData.append(fieldName);
+                hashData.append('=');
+                hashData.append(URLEncoder.encode(fieldValue, StandardCharsets.US_ASCII));
+
+                query.append(URLEncoder.encode(fieldName, StandardCharsets.US_ASCII));
+                query.append('=');
+                query.append(URLEncoder.encode(fieldValue, StandardCharsets.US_ASCII));
+
+                if (itr.hasNext()) {
+                    query.append('&');
+                    hashData.append('&');
+                }
+            }
+        }
+
+        String secureHash = vnpayConfig.hmacSHA512(vnpayConfig.getSecretKey(), hashData.toString());
+        query.append("&vnp_SecureHash=").append(secureHash);
+
+        String paymentUrl = vnpayConfig.getPayUrl() + "?" + query;
+        
+        return ResponseEntity.ok(Map.of("paymentUrl", paymentUrl));
+    }
 
     @PostMapping("/create")
+
     public String createPayment(
 
             @RequestParam Long buyerId,
@@ -220,138 +329,108 @@ public class PaymentController {
                 + query;
     }
 
-    @PostMapping("/create-boost")
-    public String createBoostPayment(
-            @RequestParam Long userId,
-            @RequestParam Long listingId,
-            @RequestParam Long packageId,
-            HttpServletRequest request
-    ) throws Exception {
-
-        User user = userRepository.findById(userId).orElseThrow(() -> new RuntimeException("User not found"));
-        Listing listing = listingRepository.findById(listingId).orElseThrow(() -> new RuntimeException("Listing not found"));
-        BoostPackage boostPackage = boostPackageRepository.findById(packageId).orElseThrow(() -> new RuntimeException("Boost package not found"));
-
-        ListingBoost boost = new ListingBoost();
-        boost.setUser(user);
-        boost.setListing(listing);
-        boost.setBoostPackage(boostPackage);
-        boost.setPricePaid(boostPackage.getPrice());
-        boost.setStartedAt(LocalDateTime.now());
-        boost.setExpiresAt(LocalDateTime.now().plusDays(boostPackage.getDurationDays()));
-        boost.setStatus(BoostStatus.PENDING_PAYMENT);
-
-        listingBoostRepository.save(boost);
-
-        String vnp_TxnRef = "boost_" + boost.getId();
-        String vnp_IpAddr = request.getRemoteAddr();
-
-        long amount = boostPackage.getPrice()
-                .multiply(BigDecimal.valueOf(100))
-                .longValue();
-
-        Map<String, String> vnp_Params = new HashMap<>();
-        vnp_Params.put("vnp_Version", "2.1.0");
-        vnp_Params.put("vnp_Command", "pay");
-        vnp_Params.put("vnp_TmnCode", vnpayConfig.getTmnCode());
-        vnp_Params.put("vnp_Amount", String.valueOf(amount));
-        vnp_Params.put("vnp_CurrCode", "VND");
-        vnp_Params.put("vnp_TxnRef", vnp_TxnRef);
-        vnp_Params.put("vnp_OrderInfo", "Thanh toan goi day tin");
-        vnp_Params.put("vnp_OrderType", "other");
-        vnp_Params.put("vnp_Locale", "vn");
-        vnp_Params.put("vnp_ReturnUrl", vnpayConfig.getReturnUrl());
-        vnp_Params.put("vnp_IpAddr", vnp_IpAddr);
-
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
-        vnp_Params.put("vnp_CreateDate", formatter.format(LocalDateTime.now()));
-
-        List<String> fieldNames = new ArrayList<>(vnp_Params.keySet());
-        Collections.sort(fieldNames);
-
-        StringBuilder hashData = new StringBuilder();
-        StringBuilder query = new StringBuilder();
-        Iterator<String> itr = fieldNames.iterator();
-
-        while (itr.hasNext()) {
-            String fieldName = itr.next();
-            String fieldValue = vnp_Params.get(fieldName);
-            if (fieldValue != null && fieldValue.length() > 0) {
-                hashData.append(fieldName).append('=').append(URLEncoder.encode(fieldValue, StandardCharsets.US_ASCII));
-                query.append(URLEncoder.encode(fieldName, StandardCharsets.US_ASCII)).append('=').append(URLEncoder.encode(fieldValue, StandardCharsets.US_ASCII));
-                if (itr.hasNext()) {
-                    query.append('&');
-                    hashData.append('&');
-                }
-            }
-        }
-
-        String secureHash = vnpayConfig.hmacSHA512(vnpayConfig.getSecretKey(), hashData.toString());
-        query.append("&vnp_SecureHash=").append(secureHash);
-
-        return vnpayConfig.getPayUrl() + "?" + query;
-    }
-
-
     @GetMapping("/vnpay-return")
-    public void paymentReturn(
-            @RequestParam Map<String, String> params,
-            jakarta.servlet.http.HttpServletResponse response
-    ) throws Exception {
+public void paymentReturn(
 
-        String responseCode = params.get("vnp_ResponseCode");
-        String txnRef = params.get("vnp_TxnRef");
+        @RequestParam Map<String, String> params,
 
-        if (txnRef != null && txnRef.startsWith("boost_")) {
-            Long boostId = Long.parseLong(txnRef.substring(6));
-            ListingBoost boost = listingBoostRepository.findById(boostId)
-                    .orElseThrow(() -> new RuntimeException("ListingBoost not found"));
+        jakarta.servlet.http.HttpServletResponse response
 
-            if ("00".equals(responseCode)) {
-                boost.setStatus(BoostStatus.ACTIVE);
-                listingBoostRepository.save(boost);
+) throws Exception {
 
-                Listing listing = boost.getListing();
-                listing.setIsBoosted(true);
-                listing.setBoostExpiresAt(boost.getExpiresAt());
-                listingRepository.save(listing);
+    String responseCode =
+            params.get("vnp_ResponseCode");
 
-                response.sendRedirect("http://localhost:5173/payment-success?type=boost");
-            } else {
-                boost.setStatus(BoostStatus.CANCELLED);
-                listingBoostRepository.save(boost);
+    String txnRef =
+            params.get("vnp_TxnRef");
 
-                response.sendRedirect("http://localhost:5173/payment-failed?type=boost");
-            }
-            return;
-        }
-
-        Order order = orderRepository.findById(Long.parseLong(txnRef)).orElseThrow();
+    // KIỂM TRA NẾU LÀ THANH TOÁN GÓI ĐẨY TIN
+    if (txnRef != null && txnRef.startsWith("BOOST-")) {
+        Long boostId = Long.parseLong(txnRef.replace("BOOST-", ""));
+        ListingBoost listingBoost = listingBoostRepository.findById(boostId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy thông tin đẩy tin"));
 
         if ("00".equals(responseCode)) {
-            order.setStatus(OrderStatus.PAID_HOLDING);
-            order.setUpdatedAt(LocalDateTime.now());
-            orderRepository.save(order);
+            listingBoost.setStatus(com.example.backend.enums.BoostStatus.ACTIVE);
+            listingBoost.setStartedAt(LocalDateTime.now());
+            listingBoost.setExpiresAt(LocalDateTime.now().plusDays(listingBoost.getBoostPackage().getDurationDays()));
+            listingBoostRepository.save(listingBoost);
 
+            // Cập nhật Listing
+            Listing listing = listingBoost.getListing();
+            listing.setIsBoosted(true);
+            listing.setBoostExpiresAt(listingBoost.getExpiresAt());
+            listingRepository.save(listing);
+
+            // Lưu Payment log
             Payment payment = Payment.builder()
-                    .order(order)
                     .paymentMethod("VNPAY")
                     .transactionCode(params.get("vnp_TransactionNo"))
                     .status("SUCCESS")
                     .createdAt(LocalDateTime.now())
                     .build();
-
             paymentRepository.save(payment);
 
             response.sendRedirect("http://localhost:5173/payment-success");
-            return;
-        }
+        } else {
+            listingBoost.setStatus(com.example.backend.enums.BoostStatus.CANCELLED);
+            listingBoostRepository.save(listingBoost);
 
-        order.setStatus(OrderStatus.CANCELLED);
-        orderRepository.save(order);
-        response.sendRedirect("http://localhost:5173/payment-failed");
+            response.sendRedirect("http://localhost:5173/payment-failed");
+        }
+        return;
     }
 
+    Order order =
+            orderRepository
+                    .findById(
+                            Long.parseLong(txnRef)
+                    )
+                    .orElseThrow();
+
+
+    if ("00".equals(responseCode)) {
+
+        order.setStatus(
+                OrderStatus.PAID_HOLDING
+        );
+
+        order.setUpdatedAt(
+                LocalDateTime.now()
+        );
+
+        orderRepository.save(order);
+
+        Payment payment =
+                Payment.builder()
+                        .order(order)
+                        .paymentMethod("VNPAY")
+                        .transactionCode(
+                                params.get("vnp_TransactionNo")
+                        )
+                        .status("SUCCESS")
+                        .createdAt(LocalDateTime.now())
+                        .build();
+
+        paymentRepository.save(payment);
+
+        response.sendRedirect(
+                "http://localhost:5173/payment-success"
+        );
+
+        return;
+    }
+
+    order.setStatus(
+            OrderStatus.CANCELLED
+    );
+
+    orderRepository.save(order);
+
+    response.sendRedirect(
+            "http://localhost:5173/payment-failed"
+    );
+}
     @PostMapping("/confirm/{orderId}")
     public String confirmReceived(
 
