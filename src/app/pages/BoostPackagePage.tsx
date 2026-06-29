@@ -1,23 +1,98 @@
 import { useState, useEffect } from 'react';
-import { Check, Zap, TrendingUp, Eye, Star, Crown, Laptop, AlertTriangle, ArrowRight } from 'lucide-react';
+import { Check, Zap, TrendingUp, Eye, Star, Crown } from 'lucide-react';
 import { BOOST_PACKAGES } from '../../utils/constants';
-import { Link, useSearchParams, useNavigate } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
-import { listingService } from '../../services/listingService';
 import { Listing } from '../../types';
 
 export default function BoostPackagePage() {
-  const [selectedPackage, setSelectedPackage] = useState<string | null>(null);
-  const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
   const { user } = useApp();
+  const [searchParams] = useSearchParams();
+  const listingIdParam = searchParams.get('listingId');
 
-  const urlListingId = searchParams.get('listingId');
-  const [myListings, setMyListings] = useState<Listing[]>([]);
-  const [selectedListingId, setSelectedListingId] = useState<string>('');
-  const [dbPackages, setDbPackages] = useState<any[]>([]);
+  const [selectedPackage, setSelectedPackage] = useState<string | null>(null);
+  const [selectedListingId, setSelectedListingId] = useState<string | null>(listingIdParam);
+  const [targetListing, setTargetListing] = useState<Listing | null>(null);
+  const [userListings, setUserListings] = useState<Listing[]>([]);
+  const [loadingListings, setLoadingListings] = useState(false);
   const [loadingPayment, setLoadingPayment] = useState(false);
-  const [targetListingDetail, setTargetListingDetail] = useState<Listing | null>(null);
+
+  useEffect(() => {
+    if (listingIdParam) {
+      // Tải chi tiết tin đăng được truyền qua query param
+      fetch(`http://localhost:8080/api/listings/${listingIdParam}`)
+        .then(res => res.json())
+        .then(data => {
+          setTargetListing(data);
+          setSelectedListingId(listingIdParam);
+        })
+        .catch(err => console.error('Lỗi lấy thông tin tin đăng:', err));
+    } else if (user) {
+      // Tải danh sách tin đăng chưa được đẩy để chọn
+      setLoadingListings(true);
+      fetch(`http://localhost:8080/api/user-listings/${user.id}?page=0&size=50`)
+        .then(res => res.json())
+        .then(data => {
+          const myList = data.content || [];
+          const eligibleListings = myList.filter((l: any) => l.status === 'APPROVED' && !l.isBoosted);
+          setUserListings(eligibleListings);
+        })
+        .catch(err => console.error('Lỗi lấy danh sách tin đăng:', err))
+        .finally(() => setLoadingListings(false));
+    }
+  }, [listingIdParam, user]);
+
+  const handleSelectListing = (id: string) => {
+    setSelectedListingId(id);
+    const found = userListings.find(l => l.id.toString() === id.toString());
+    if (found) {
+      setTargetListing(found);
+    } else {
+      setTargetListing(null);
+    }
+  };
+
+  const handlePayment = async () => {
+    if (!user) {
+      alert('Vui lòng đăng nhập để tiếp tục thanh toán');
+      return;
+    }
+    if (!selectedListingId) {
+      alert('Vui lòng chọn tin đăng cần áp dụng đẩy tin');
+      return;
+    }
+    if (!selectedPackage) {
+      alert('Vui lòng chọn gói đẩy tin');
+      return;
+    }
+
+    try {
+      setLoadingPayment(true);
+      const response = await fetch(
+        `http://localhost:8080/api/payment/boost/create?userId=${user.id}&listingId=${selectedListingId}&packageCode=${selectedPackage.toUpperCase()}`,
+        {
+          method: 'POST'
+        }
+      );
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(errorText || 'Không thể tạo phiên thanh toán VNPay');
+      }
+
+      const data = await response.json();
+      if (data.paymentUrl) {
+        window.location.href = data.paymentUrl;
+      } else {
+        alert('Tạo phiên thanh toán thất bại');
+      }
+    } catch (err: any) {
+      alert(err.message || 'Lỗi thanh toán');
+    } finally {
+      setLoadingPayment(false);
+    }
+  };
+
 
   const benefits = [
     { icon: TrendingUp, text: 'Hiển thị ưu tiên trên trang chủ' },
@@ -25,110 +100,6 @@ export default function BoostPackagePage() {
     { icon: Star, text: 'Đánh dấu VIP nổi bật' },
     { icon: Zap, text: 'Bán nhanh hơn 3-5 lần' }
   ];
-
-  // Fetch db packages
-  useEffect(() => {
-    const fetchDbPackages = async () => {
-      try {
-        const response = await fetch('http://localhost:8080/api/boost-packages');
-        if (response.ok) {
-          const data = await response.json();
-          setDbPackages(data);
-        }
-      } catch (err) {
-        console.error('Failed to fetch boost packages from DB', err);
-      }
-    };
-    fetchDbPackages();
-  }, []);
-
-  // Fetch user's listings for selection if no URL listingId is provided
-  useEffect(() => {
-    if (user && user.id && !urlListingId) {
-      listingService.getMyListings(user.id, 0, 100).then((data) => {
-        if (data && data.content) {
-          const approvedNonBoosted = data.content.filter(
-            (l: any) => l.status === 'APPROVED' && !l.isBoosted
-          );
-          setMyListings(approvedNonBoosted);
-          if (approvedNonBoosted.length > 0) {
-            setSelectedListingId(approvedNonBoosted[0].id.toString());
-          }
-        }
-      }).catch(err => console.error(err));
-    }
-  }, [user, urlListingId]);
-
-  // Fetch details of target listing if listingId is in URL
-  useEffect(() => {
-    if (urlListingId) {
-      fetch(`http://localhost:8080/api/listings/${urlListingId}`)
-        .then(res => {
-          if (res.ok) return res.json();
-          throw new Error('Not found');
-        })
-        .then(data => {
-          setTargetListingDetail(data);
-        })
-        .catch(err => console.error('Error fetching listing details:', err));
-    }
-  }, [urlListingId]);
-
-  const activeListingId = urlListingId || selectedListingId;
-
-  const getDbPackageId = (pkgId: string) => {
-    let nameToMatch = 'Gói Cơ Bản';
-    if (pkgId === 'premium') nameToMatch = 'Gói Premium';
-    if (pkgId === 'vip') nameToMatch = 'Gói VIP';
-    
-    const matched = dbPackages.find(p => p.name === nameToMatch);
-    if (matched) return matched.id;
-
-    // Fallback nếu API chưa load kịp hoặc db chưa kịp khởi tạo
-    if (pkgId === 'basic') return 1;
-    if (pkgId === 'premium') return 2;
-    if (pkgId === 'vip') return 3;
-    return null;
-  };
-
-
-  const handlePayment = async () => {
-    if (!user) {
-      alert('Vui lòng đăng nhập để thực hiện thanh toán!');
-      navigate('/login');
-      return;
-    }
-
-    if (!activeListingId) {
-      alert('Vui lòng chọn tin đăng cần đẩy tin!');
-      return;
-    }
-
-    const dbPkgId = getDbPackageId(selectedPackage!);
-    if (!dbPkgId) {
-      alert('Gói đẩy tin không hợp lệ hoặc chưa được tải từ cơ sở dữ liệu!');
-      return;
-    }
-
-    try {
-      setLoadingPayment(true);
-      const response = await fetch(`http://localhost:8080/api/payment/create-boost?userId=${user.id}&listingId=${activeListingId}&packageId=${dbPkgId}`, {
-        method: 'POST'
-      });
-
-      if (!response.ok) {
-        throw new Error('Tạo liên kết thanh toán VNPAY thất bại');
-      }
-
-      const paymentUrl = await response.text();
-      // Redirect to VNPay
-      window.location.href = paymentUrl;
-    } catch (err: any) {
-      alert('Lỗi khi thanh toán: ' + err.message);
-    } finally {
-      setLoadingPayment(false);
-    }
-  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 py-12">
@@ -159,74 +130,92 @@ export default function BoostPackagePage() {
           ))}
         </div>
 
-        {/* Listing Selection Area */}
-        <div className="bg-white rounded-2xl shadow-sm p-6 mb-12 max-w-4xl mx-auto border border-blue-100">
+        {/* SELECT LISTING TO BOOST */}
+        <div className="bg-white rounded-2xl p-6 shadow-md border border-gray-100 mb-12 max-w-3xl mx-auto">
           <h2 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
-            <Laptop className="w-5 h-5 text-blue-600" />
-            Chọn tin đăng cần đẩy (Boost)
+            <span className="flex items-center justify-center w-6 h-6 bg-blue-100 text-blue-600 rounded-full text-sm font-semibold">1</span>
+            Chọn tin đăng cần đẩy
           </h2>
-          
-          {urlListingId ? (
-            <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <p className="text-sm text-blue-700 font-medium">Bạn đang thực hiện đẩy tin cho bài đăng:</p>
-                <h3 className="font-bold text-gray-900 mt-1 text-lg">
-                  {targetListingDetail ? targetListingDetail.title : `Tin đăng #${urlListingId}`}
-                </h3>
-                {targetListingDetail && (
-                  <p className="text-sm text-red-600 font-semibold mt-1">
-                    Giá máy: {targetListingDetail.price.toLocaleString('vi-VN')} ₫
-                  </p>
-                )}
-              </div>
-              <Link to="/my-listings" className="text-sm text-blue-600 hover:underline font-semibold flex-shrink-0">
-                Đổi tin khác
-              </Link>
-            </div>
-          ) : (
-            <div>
-              {!user ? (
-                <div className="p-4 bg-yellow-50 border border-yellow-200 text-yellow-800 rounded-xl text-center">
-                  Vui lòng <Link to="/login" className="font-bold underline">Đăng nhập</Link> để chọn tin đăng và thực hiện đẩy tin.
+
+          {listingIdParam ? (
+            /* Case 1: listingId selected via URL query parameter */
+            targetListing ? (
+              <div className="flex gap-4 p-4 bg-blue-50/50 rounded-xl border border-blue-100">
+                <img 
+                  src={targetListing.images?.[0] || 'https://placehold.co/150x100?text=Laptop'} 
+                  alt={targetListing.title}
+                  className="w-24 h-20 object-cover rounded-lg bg-gray-100"
+                />
+                <div>
+                  <h4 className="font-bold text-gray-900 line-clamp-1">{targetListing.title}</h4>
+                  <p className="text-red-600 font-bold mt-1">{targetListing.price?.toLocaleString('vi-VN')} ₫</p>
+                  <p className="text-xs text-gray-500 mt-1">Khu vực: {targetListing.location}</p>
                 </div>
-              ) : myListings.length > 0 ? (
-                <div className="space-y-3">
-                  <label className="block text-sm font-medium text-gray-700">
-                    Danh sách bài đăng đã duyệt & chưa đẩy tin của bạn:
-                  </label>
+              </div>
+            ) : (
+              <p className="text-sm text-gray-500">Đang tải thông tin tin đăng...</p>
+            )
+          ) : (
+            /* Case 2: no listingId parameter, select from user's listings */
+            <div>
+              {loadingListings ? (
+                <p className="text-sm text-gray-500">Đang tải danh sách tin đăng của bạn...</p>
+              ) : userListings.length > 0 ? (
+                <div className="space-y-4">
                   <select
-                    value={selectedListingId}
-                    onChange={(e) => setSelectedListingId(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    value={selectedListingId || ''}
+                    onChange={(e) => handleSelectListing(e.target.value)}
+                    className="w-full h-12 px-4 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white text-gray-700 font-medium"
                   >
-                    {myListings.map(listing => (
-                      <option key={listing.id} value={listing.id}>
-                        {listing.title} ({listing.price.toLocaleString('vi-VN')} ₫)
+                    <option value="">-- Chọn tin đăng của bạn --</option>
+                    {userListings.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.title} ({l.price?.toLocaleString('vi-VN')} ₫)
                       </option>
                     ))}
                   </select>
+
+                  {targetListing && (
+                    <div className="flex gap-4 p-4 bg-green-50/40 rounded-xl border border-green-100 animate-fadeIn">
+                      <img 
+                        src={targetListing.images?.[0] || 'https://placehold.co/150x100?text=Laptop'} 
+                        alt={targetListing.title}
+                        className="w-24 h-20 object-cover rounded-lg bg-gray-100"
+                      />
+                      <div>
+                        <h4 className="font-bold text-gray-900 line-clamp-1">{targetListing.title}</h4>
+                        <p className="text-red-600 font-bold mt-1">{targetListing.price?.toLocaleString('vi-VN')} ₫</p>
+                        <p className="text-xs text-gray-500 mt-1">Khu vực: {targetListing.location}</p>
+                      </div>
+                    </div>
+                  )}
                 </div>
               ) : (
-                <div className="p-6 bg-yellow-50/50 border border-yellow-200 rounded-xl text-center">
-                  <AlertTriangle className="w-8 h-8 text-yellow-600 mx-auto mb-2" />
-                  <p className="font-medium text-yellow-800">Không tìm thấy bài đăng hợp lệ</p>
-                  <p className="text-sm text-gray-600 mt-1 mb-4">
-                    Bạn cần có bài đăng ở trạng thái ĐÃ DUYỆT và CHƯA ĐẨY TIN để áp dụng gói dịch vụ.
+                <div className="text-center p-4 bg-yellow-50 border border-yellow-200 rounded-xl">
+                  <p className="text-sm text-yellow-800 font-medium">
+                    Bạn hiện không có tin đăng nào đủ điều kiện đẩy tin!
                   </p>
-                  <Link
-                    to="/create-listing"
-                    className="inline-flex px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold shadow-sm transition-all"
-                  >
-                    Đăng tin mới ngay
-                  </Link>
+                  <p className="text-xs text-yellow-700 mt-1">
+                    (Tin đăng cần ở trạng thái ĐÃ DUYỆT bởi admin và chưa được áp dụng gói đẩy tin nào khác)
+                  </p>
+                  <div className="flex justify-center gap-3 mt-4">
+                    <Link to="/create-listing" className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg">Đăng tin mới</Link>
+                    <Link to="/my-listings" className="px-4 py-2 border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold rounded-lg">Quản lý tin đăng</Link>
+                  </div>
                 </div>
               )}
             </div>
           )}
         </div>
 
+        <h2 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2 max-w-3xl mx-auto">
+          <span className="flex items-center justify-center w-6 h-6 bg-blue-100 text-blue-600 rounded-full text-sm font-semibold">2</span>
+          Chọn gói đẩy tin phù hợp
+        </h2>
+
         {/* Packages */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-12">
+
           {BOOST_PACKAGES.map((pkg, index) => {
             const isPopular = index === 1;
             const isSelected = selectedPackage === pkg.id;
@@ -328,18 +317,20 @@ export default function BoostPackagePage() {
             <div className="flex gap-4">
               <button
                 onClick={() => setSelectedPackage(null)}
-                className="flex-1 px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                className="flex-1 px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer"
+                disabled={loadingPayment}
               >
                 Hủy
               </button>
               <button
                 onClick={handlePayment}
-                disabled={loadingPayment || !activeListingId}
-                className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:from-blue-700 hover:to-purple-700 transition-all font-semibold disabled:opacity-50"
+                disabled={loadingPayment}
+                className="flex-1 px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:from-blue-700 hover:to-purple-700 transition-all font-semibold disabled:opacity-50 cursor-pointer"
               >
-                {loadingPayment ? 'Đang kết nối VNPAY...' : 'Thanh toán ngay'}
+                {loadingPayment ? 'Đang kết nối...' : 'Thanh toán ngay'}
               </button>
             </div>
+
           </div>
         )}
 
@@ -371,7 +362,8 @@ export default function BoostPackagePage() {
                 Phương thức thanh toán nào được chấp nhận?
               </h3>
               <p className="text-gray-600">
-                Chúng tôi chấp nhận thanh toán qua ví điện tử và cổng thanh toán quốc tế VNPAY.
+                Chúng tôi chấp nhận thanh toán qua chuyển khoản ngân hàng, ví điện tử (Momo, ZaloPay),
+                và thẻ tín dụng/ghi nợ.
               </p>
             </div>
           </div>
