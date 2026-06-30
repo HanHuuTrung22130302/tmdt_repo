@@ -261,21 +261,28 @@ public String confirmReceived(
     return "Đã chuyển tiền cho seller";
 }
 
-@PostMapping("/cancel/{orderId}")
-public String cancelOrder(@PathVariable Long orderId) {
-    Order order = orderRepository.findById(orderId)
-            .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng"));
-    order.setStatus(OrderStatus.CANCELLED);
-    order.setUpdatedAt(LocalDateTime.now());
-    orderRepository.save(order);
-
-    Listing listing = order.getListing();
-    if (listing != null) {
-        listing.setStatus(ListingStatus.HIDDEN);
-        listingRepository.save(listing);
+    @GetMapping("/{orderId}")
+    public org.springframework.http.ResponseEntity<Order> getOrderById(@PathVariable Long orderId) {
+        return orderRepository.findById(orderId)
+                .map(org.springframework.http.ResponseEntity::ok)
+                .orElse(org.springframework.http.ResponseEntity.notFound().build());
     }
 
-    return "Đơn hàng đã được hủy thành công";
-}
 
-}
+    @PostMapping("/cancel/{orderId}")
+    public String cancelOrder(@PathVariable Long orderId) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng"));
+        order.setStatus(OrderStatus.CANCELLED);
+        order.setUpdatedAt(LocalDateTime.now());
+        orderRepository.save(order);
+
+        Listing listing = order.getListing();
+        if (listing != null) {
+            listing.setStatus(ListingStatus.HIDDEN);
+            listingRepository.save(listing);
+        }
+
+        return "Đơn hàng đã được hủy thành công";
+    }
+}

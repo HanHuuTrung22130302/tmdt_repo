@@ -32,12 +32,40 @@ export default function MyListingsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [pageMap, setPageMap] = useState<Record<number, number>>({});
   
+  // States cho Order Detail Modal
+  const [showOrderModal, setShowOrderModal] = useState(false);
+  const [selectedOrder, setSelectedOrder] = useState<any>(null);
+  const [modalLoading, setModalLoading] = useState(false);
+
+  const handleViewOrderDetail = async (orderId: number) => {
+    try {
+      setModalLoading(true);
+      setShowOrderModal(true);
+      setSelectedOrder(null);
+      const res = await fetch(`http://localhost:8080/api/orders/${orderId}`);
+      if (res.ok) {
+        const data = await res.json();
+        setSelectedOrder(data);
+      } else {
+        alert('Không thể tải thông tin chi tiết đơn hàng');
+        setShowOrderModal(false);
+      }
+    } catch (e) {
+      console.error(e);
+      alert('Lỗi kết nối khi tải chi tiết đơn hàng');
+      setShowOrderModal(false);
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
   // States quản lý phân trang
   const [currentPage, setCurrentPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
 
   const handleRepublish = async (listingId: number) => {
+
     const userId = localStorage.getItem('userId');
     if (!userId) return;
 
@@ -249,11 +277,13 @@ export default function MyListingsPage() {
               const displayImage = listing.thumbnailUrl || (listing.images?.length > 0 ? listing.images[0] : '');
 
               return (
-                <div key={listing.id} className="bg-white rounded-lg shadow-sm overflow-hidden hover:shadow-md transition-shadow">
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-4 p-4">
-                    {/* Image */}
-                    <div className="md:col-span-2">
-                      <div className="relative aspect-square rounded-lg overflow-hidden bg-gray-100">
+                <div key={listing.id} className="bg-white rounded-2xl shadow-sm border border-gray-150 overflow-hidden hover:shadow-md transition-all duration-300 p-5">
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                    
+                    {/* 1. PRODUCT DETAILS & SPECS (lg:col-span-6) */}
+                    <div className="lg:col-span-6 flex gap-4">
+                      {/* Image */}
+                      <div className="w-24 h-24 sm:w-28 sm:h-28 flex-shrink-0 relative rounded-xl overflow-hidden bg-gray-50 border border-gray-100">
                         {displayImage ? (
                           <img
                             src={displayImage}
@@ -261,115 +291,170 @@ export default function MyListingsPage() {
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm">No Image</div>
+                          <div className="w-full h-full flex items-center justify-center text-gray-400 text-xs">No Image</div>
                         )}
                         
                         {listing.isBoosted && (
-                          <div className="absolute top-2 left-2 flex items-center gap-1 px-2 py-1 bg-gradient-to-r from-yellow-400 to-orange-500 text-white text-xs font-bold rounded-full">
-                            <Zap className="w-3 h-3 fill-white" />
+                          <div className="absolute top-1.5 left-1.5 flex items-center gap-0.5 px-1.5 py-0.5 bg-gradient-to-r from-yellow-400 to-orange-500 text-white text-[9px] font-black uppercase rounded-full shadow-sm">
+                            <Zap className="w-2.5 h-2.5 fill-white" />
                             VIP
                           </div>
                         )}
                       </div>
-                    </div>
 
-                    {/* Info */}
-                    <div className="md:col-span-6">
-                      <Link
-                        to={`/listing/${listing.id}`}
-                        className="font-semibold text-gray-900 hover:text-blue-600 line-clamp-2 mb-2 block"
-                      >
-                        {listing.title}
-                      </Link>
-                      <div className="flex flex-wrap gap-2 mb-3 items-center">
-                        <span className={`px-2 py-1 ${conditionInfo?.color || 'bg-gray-100'} text-xs rounded-full`}>
-                          {conditionInfo?.label || listing.condition || 'Không xác định'}
-                        </span>
-                        {getListingStatusBadge(listing)}
-                        {pageMap[listing.id] && (
-                          <span className="px-2 py-1 bg-blue-50 text-blue-600 text-xs rounded-full font-semibold">
-                            Trang chủ: Trang {pageMap[listing.id]}
+                      {/* Title & Specs */}
+                      <div className="flex-grow space-y-2">
+                        <Link
+                          to={`/listing/${listing.id}`}
+                          className="font-bold text-gray-900 hover:text-blue-600 line-clamp-2 text-sm sm:text-base leading-snug block"
+                        >
+                          {listing.title}
+                        </Link>
+                        
+                        <div className="flex flex-wrap gap-1.5 items-center">
+                          <span className={`px-2 py-0.5 ${conditionInfo?.color || 'bg-gray-100'} text-[10px] font-semibold rounded-md`}>
+                            {conditionInfo?.label || listing.condition || 'Không xác định'}
                           </span>
-                        )}
-                      </div>
-
-                      <div className="flex flex-wrap gap-2 text-xs text-gray-600">
-                        <span className="px-2 py-1 bg-gray-100 rounded">{listing.cpu || 'N/A'}</span>
-                        <span className="px-2 py-1 bg-gray-100 rounded">{listing.ram || 'N/A'}</span>
-                        <span className="px-2 py-1 bg-gray-100 rounded">{listing.storage || 'N/A'}</span>
-                      </div>
-                    </div>
-
-                    {/* Stats & Price */}
-                    <div className="md:col-span-2">
-                      <div className="text-xl font-bold text-red-600 mb-3">
-                        {listing.price?.toLocaleString('vi-VN')} ₫
-                      </div>
-                      <div className="space-y-1 text-sm text-gray-600">
-                        <div className="flex items-center gap-2">
-                          <Eye className="w-4 h-4" />
-                          <span>{listing.viewsCount || 0} lượt xem</span>
+                          
+                          {getListingStatusBadge(listing)}
+                          
+                          {pageMap[listing.id] && (
+                            <span className="px-2 py-0.5 bg-blue-50 text-blue-600 text-[10px] font-bold rounded-md">
+                              Trang {pageMap[listing.id]} trang chủ
+                            </span>
+                          )}
                         </div>
-                        <div className="flex items-center gap-2">
-                          <MessageSquare className="w-4 h-4" />
-                          <span>0 tin nhắn</span>
+
+                        <div className="flex flex-wrap gap-1.5 text-[11px] text-gray-500 font-medium">
+                          <span className="px-2 py-0.5 bg-gray-100 rounded-md">{listing.cpu || 'N/A'}</span>
+                          <span className="px-2 py-0.5 bg-gray-100 rounded-md">{listing.ram || 'N/A'}</span>
+                          <span className="px-2 py-0.5 bg-gray-100 rounded-md">{listing.storage || 'N/A'}</span>
                         </div>
                       </div>
                     </div>
 
-                    {/* Actions */}
-                    <div className="md:col-span-2 flex md:flex-col gap-2">
+                    {/* 2. TRANSACTION & ORDER STATUS BOX (lg:col-span-4) */}
+                    <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l lg:border-r border-gray-100 px-0 lg:px-4 py-4 lg:py-0 self-stretch flex flex-col justify-center">
+                      {listing.orderStatus ? (
+                        /* Đang có giao dịch / Đã đặt hàng */
+                        <div className="bg-blue-50/40 border border-blue-100 rounded-xl p-3.5 space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-bold text-blue-500 uppercase tracking-wider">Thông tin đơn hàng</span>
+                            <span className={`px-2 py-0.5 text-[10px] font-bold rounded-full ${
+                              listing.orderStatus === 'COMPLETED' ? 'bg-green-100 text-green-800' :
+                              listing.orderStatus === 'CANCELLED' ? 'bg-red-100 text-red-800' :
+                              listing.orderStatus === 'SHIPPING' ? 'bg-orange-100 text-orange-800' :
+                              listing.orderStatus === 'PAID_HOLDING' ? 'bg-blue-100 text-blue-800' :
+                              'bg-yellow-100 text-yellow-800'
+                            }`}>
+                              {listing.orderStatus === 'PENDING_PAYMENT' ? 'Chờ thanh toán' :
+                               listing.orderStatus === 'PAID_HOLDING' ? 'Chờ giao hàng' :
+                               listing.orderStatus === 'SHIPPING' ? 'Đang vận chuyển' :
+                               listing.orderStatus === 'CANCELLED' ? 'Đã hủy đơn' :
+                               listing.orderStatus === 'COMPLETED' ? 'Thành công' : listing.orderStatus}
+                            </span>
+                          </div>
+                          
+                          <div className="text-xs text-gray-500 space-y-1">
+                            <div className="flex justify-between"><span className="text-gray-400">Mã đơn:</span> <span className="font-semibold text-gray-700">#{listing.activeOrderId}</span></div>
+                            <div className="flex justify-between"><span className="text-gray-400">Số tiền:</span> <span className="font-bold text-red-500">{listing.price?.toLocaleString('vi-VN')} ₫</span></div>
+                          </div>
+
+                          {listing.activeOrderId && (
+                            <button
+                              onClick={() => handleViewOrderDetail(listing.activeOrderId!)}
+                              className="w-full text-center py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>Xem khách mua & vận đơn</span>
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        /* Chưa có giao dịch */
+                        <div className="space-y-2 pl-2">
+                          <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Chưa có giao dịch</div>
+                          <div className="text-xl font-black text-red-600">
+                            {listing.price?.toLocaleString('vi-VN')} ₫
+                          </div>
+                          <div className="flex items-center gap-4 text-xs text-gray-400 font-medium">
+                            <span className="flex items-center gap-1"><Eye className="w-3.5 h-3.5" /> {listing.viewsCount || 0} xem</span>
+                            <span className="flex items-center gap-1"><MessageSquare className="w-3.5 h-3.5" /> 0 chat</span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 3. ACTIONS COLUMN (lg:col-span-2) */}
+                    <div className="lg:col-span-2 flex flex-row lg:flex-col gap-2 w-full">
                       {listing.status === 'HIDDEN' && listing.orderStatus === 'CANCELLED' ? (
                         /* Đơn hàng bị hủy (Bom hàng) -> Cho phép Đăng lại hoặc Xóa */
                         <>
                           <button
                             onClick={() => handleRepublish(listing.id)}
-                            className="flex items-center justify-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors font-semibold cursor-pointer"
+                            className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-green-600 hover:bg-green-700 text-white rounded-xl transition-all text-xs font-bold cursor-pointer"
                           >
-                            <Zap className="w-4 h-4" />
-                            <span className="text-sm">Đăng lại</span>
+                            <Zap className="w-3.5 h-3.5" />
+                            <span>Đăng lại</span>
                           </button>
                           
                           <button
                             onClick={() => handleDelete(listing.id)}
-                            className="flex items-center justify-center gap-2 px-4 py-2 border border-red-300 text-red-600 rounded-lg hover:bg-red-50 transition-colors font-semibold cursor-pointer"
+                            className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 border border-red-300 text-red-600 hover:bg-red-50 rounded-xl transition-all text-xs font-bold cursor-pointer"
                           >
-                            <Trash2 className="w-4 h-4" />
-                            <span className="text-sm">Xóa</span>
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Xóa</span>
                           </button>
                         </>
                       ) : listing.status === 'HIDDEN' && listing.orderStatus && listing.orderStatus !== 'COMPLETED' ? (
-                        /* Đang có giao dịch hoạt động (Đang vận chuyển, Chờ thanh toán...) -> Khóa các thao tác */
-                        <div className="p-3 bg-gray-50 border border-gray-200 text-gray-500 rounded-lg text-center text-xs font-semibold">
-                          Tin đang khóa do có giao dịch
-                        </div>
+                        /* Đang có giao dịch hoạt động (Đang vận chuyển, Chờ thanh toán...) -> Khóa các thao tác chỉnh sửa */
+                        <>
+                          <button
+                            disabled
+                            className="flex-grow flex items-center justify-center gap-1.5 px-3 py-2 border border-gray-200 bg-gray-50 text-gray-400 rounded-xl text-xs font-bold cursor-not-allowed opacity-50"
+                            title="Tin đang trong giao dịch, không thể sửa"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                            <span>Sửa</span>
+                          </button>
+                          
+                          <button
+                            disabled
+                            className="flex-grow flex items-center justify-center gap-1.5 px-3 py-2 border border-gray-200 bg-gray-50 text-gray-400 rounded-xl text-xs font-bold cursor-not-allowed opacity-50"
+                            title="Tin đang trong giao dịch, không thể xóa"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Xóa</span>
+                          </button>
+                        </>
+
                       ) : (
                         /* Trạng thái bình thường */
                         <>
                           <Link
                             to={`/edit-listing/${listing.id}`}
-                            className="flex items-center justify-center gap-2 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors text-center"
+                            className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 border border-gray-300 text-gray-700 hover:bg-gray-50 rounded-xl transition-all text-xs font-bold text-center"
                           >
-                            <Edit className="w-4 h-4" />
-                            <span className="text-sm font-semibold">Sửa</span>
+                            <Edit className="w-3.5 h-3.5" />
+                            <span>Sửa</span>
                           </Link>
                           
                           {!listing.isBoosted && listing.status === 'APPROVED' && (
                             <Link
                               to={`/pricing?listingId=${listing.id}`}
-                              className="flex items-center justify-center gap-2 px-4 py-2 bg-gradient-to-r from-yellow-400 to-orange-500 text-white rounded-lg hover:from-yellow-500 hover:to-orange-600 transition-all text-center"
+                              className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 bg-gradient-to-r from-yellow-400 to-orange-500 text-white hover:opacity-95 rounded-xl transition-all text-xs font-bold text-center"
                             >
-                              <Zap className="w-4 h-4" />
-                              <span className="text-sm font-semibold">Đẩy tin</span>
+                              <Zap className="w-3.5 h-3.5" />
+                              <span>Đẩy tin</span>
                             </Link>
                           )}
 
                           <button 
                             onClick={() => handleDelete(listing.id)}
-                            className="flex items-center justify-center gap-2 px-4 py-2 border border-red-300 text-red-600 rounded-lg hover:bg-red-50 transition-colors font-semibold cursor-pointer"
+                            className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 border border-red-300 text-red-600 hover:bg-red-50 rounded-xl transition-all text-xs font-bold cursor-pointer"
                           >
-                            <Trash2 className="w-4 h-4" />
-                            <span className="text-sm">Xóa</span>
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Xóa</span>
                           </button>
                         </>
                       )}
@@ -377,6 +462,7 @@ export default function MyListingsPage() {
                   </div>
                 </div>
               );
+
             })}
           </div>
         )}
@@ -405,6 +491,104 @@ export default function MyListingsPage() {
         )}
 
       </div>
+
+      {showOrderModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="bg-white w-full max-w-lg rounded-2xl shadow-xl overflow-hidden border border-gray-100">
+            {/* Header */}
+            <div className="px-6 py-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex justify-between items-center">
+              <h3 className="text-lg font-bold">Chi tiết đơn giao dịch</h3>
+              <button 
+                onClick={() => setShowOrderModal(false)}
+                className="text-white hover:text-gray-200 transition-colors text-2xl font-bold cursor-pointer focus:outline-none"
+              >
+                &times;
+              </button>
+            </div>
+
+            {/* Content */}
+            <div className="p-6 max-h-[75vh] overflow-y-auto space-y-5 text-gray-700">
+              {modalLoading ? (
+                <div className="flex flex-col items-center justify-center py-10 gap-3">
+                  <span className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></span>
+                  <span className="text-sm font-medium text-gray-500">Đang tải thông tin đơn hàng...</span>
+                </div>
+              ) : selectedOrder ? (
+                <>
+                  {/* Mã đơn & Trạng thái */}
+                  <div className="flex justify-between items-center border-b pb-3">
+                    <div>
+                      <div className="text-xs text-gray-400 font-semibold uppercase">Mã giao dịch</div>
+                      <div className="text-sm font-bold text-gray-900">#{selectedOrder.id}</div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-xs text-gray-400 font-semibold uppercase">Trạng thái</div>
+                      <span className={`inline-block px-2.5 py-1 text-xs font-bold rounded-full mt-1 ${
+                        selectedOrder.status === 'COMPLETED' ? 'bg-green-100 text-green-800' :
+                        selectedOrder.status === 'CANCELLED' ? 'bg-red-100 text-red-800' :
+                        selectedOrder.status === 'SHIPPING' ? 'bg-orange-100 text-orange-800' :
+                        selectedOrder.status === 'PAID_HOLDING' ? 'bg-blue-100 text-blue-800' :
+                        'bg-yellow-100 text-yellow-800'
+                      }`}>
+                        {selectedOrder.status === 'PENDING_PAYMENT' ? 'Chờ thanh toán' :
+                         selectedOrder.status === 'PAID_HOLDING' ? 'Chờ giao hàng' :
+                         selectedOrder.status === 'SHIPPING' ? 'Đang vận chuyển' :
+                         selectedOrder.status === 'CANCELLED' ? 'Đã hủy (Bom hàng)' :
+                         selectedOrder.status === 'COMPLETED' ? 'Thành công' : selectedOrder.status}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Thông tin người mua */}
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Thông tin người mua</h4>
+                    <div className="bg-gray-50 p-4 rounded-xl space-y-2 border border-gray-100">
+                      <div className="text-sm"><span className="font-semibold text-gray-600">Họ và tên:</span> {selectedOrder.receiverName || 'Chưa cung cấp'}</div>
+                      <div className="text-sm"><span className="font-semibold text-gray-600">Số điện thoại:</span> {selectedOrder.receiverPhone || 'Chưa cung cấp'}</div>
+                      <div className="text-sm"><span className="font-semibold text-gray-600">Địa chỉ nhận hàng:</span> {selectedOrder.shippingAddress || 'Chưa cung cấp'}</div>
+                      {selectedOrder.note && (
+                        <div className="text-sm"><span className="font-semibold text-gray-600">Ghi chú:</span> <span className="italic text-gray-500">"{selectedOrder.note}"</span></div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Thông tin vận chuyển */}
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Thông tin vận chuyển</h4>
+                    <div className="bg-gray-50 p-4 rounded-xl space-y-2 border border-gray-100">
+                      <div className="text-sm"><span className="font-semibold text-gray-600">Đơn vị vận chuyển:</span> {selectedOrder.shippingCarrier || 'Chưa xác định'}</div>
+                      <div className="text-sm"><span className="font-semibold text-gray-600">Mã vận đơn:</span> <span className="font-mono bg-white px-2 py-0.5 border rounded text-blue-600 font-bold">{selectedOrder.shippingCode || 'Chưa tạo mã'}</span></div>
+                      <div className="text-sm"><span className="font-semibold text-gray-600">Phí vận chuyển:</span> {selectedOrder.shippingFee ? `${selectedOrder.shippingFee.toLocaleString('vi-VN')} ₫` : 'Miễn phí'}</div>
+                    </div>
+                  </div>
+
+                  {/* Thông tin thanh toán */}
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Thông tin thanh toán</h4>
+                    <div className="bg-gray-50 p-4 rounded-xl space-y-2 border border-gray-100">
+                      <div className="text-sm"><span className="font-semibold text-gray-600">Phương thức:</span> {selectedOrder.paymentMethod || 'COD'}</div>
+                      <div className="text-sm flex justify-between items-center"><span className="font-semibold text-gray-600">Tổng tiền thanh toán:</span> <span className="text-base font-bold text-red-600">{selectedOrder.amount ? `${selectedOrder.amount.toLocaleString('vi-VN')} ₫` : '0 ₫'}</span></div>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="text-center py-10 text-gray-500 font-medium">Không thể tìm thấy thông tin đơn hàng này.</div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="px-6 py-4 bg-gray-50 border-t flex justify-end">
+              <button 
+                onClick={() => setShowOrderModal(false)}
+                className="px-5 py-2.5 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold rounded-xl transition-colors cursor-pointer text-sm"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
-}
+}

@@ -90,7 +90,9 @@ public class Listing {
     private List<ListingReport> reports = new ArrayList<>();
 
     @OneToMany(mappedBy = "listing", cascade = CascadeType.ALL, orphanRemoval = true)
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private List<Order> orders = new ArrayList<>();
+
 
     @CreationTimestamp
 
