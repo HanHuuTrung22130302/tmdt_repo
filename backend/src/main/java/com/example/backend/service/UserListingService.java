@@ -42,6 +42,10 @@ public class UserListingService {
     @Autowired
     private BrandRepository brandRepository; // Cần để lấy Brand khi sửa
 
+    @Autowired
+    private OllamaService ollamaService;
+
+
     // ==========================================
     // CHỨC NĂNG SỬA TIN
     // ==========================================
@@ -107,12 +111,18 @@ public class UserListingService {
             }
         }
 
-        // 4. Đặt lại trạng thái chờ duyệt (Tùy logic của bạn, thường sửa tin xong phải duyệt lại)
-        // listing.setStatus(ListingStatus.PENDING_APPROVAL);
+        // Regenerate AI Review on update
+        try {
+            String aiReview = ollamaService.generateReview(listing);
+            listing.setAiDescription(aiReview);
+        } catch (Exception e) {
+            System.err.println("Lỗi khi tái sinh đánh giá AI: " + e.getMessage());
+        }
 
         Listing updatedListing = userListingRepository.save(listing);
         return ListingResponse.fromEntity(updatedListing);
     }
+
 
     // ==========================================
     // CHỨC NĂNG XÓA TIN

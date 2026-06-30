@@ -304,7 +304,25 @@ export default function ListingDetailPage() {
                 </p>
               </div>
             </div>
+
+            {/* Đánh giá từ AI (Đặt ở card riêng biệt) */}
+            {listing.aiDescription && (
+              <div className="bg-gradient-to-br from-blue-50/30 via-indigo-50/10 to-white border border-blue-100 rounded-lg shadow-sm p-6 space-y-4">
+                <h2 className="text-base font-bold text-gray-900 pb-2 border-b border-blue-100 flex items-center gap-2">
+                  <span className="flex items-center justify-center w-6.5 h-6.5 rounded-lg bg-blue-100 text-blue-600 text-sm">🤖</span>
+                  <span>Đánh giá chi tiết từ AI (Phân tích tự động)</span>
+                </h2>
+                <div className="text-gray-700 whitespace-pre-line text-sm sm:text-base leading-relaxed leading-7 pl-1 font-medium">
+                  {listing.aiDescription}
+                </div>
+                <div className="text-[10px] text-gray-400 font-semibold text-right pt-2 border-t border-blue-100/50">
+                  * Nội dung đánh giá được tự động tạo bởi mô hình ngôn ngữ lớn Qwen qua Ollama dựa trên thông số máy.
+                </div>
+              </div>
+            )}
           </div>
+
+
 
 
           {/* Cột phải: Thông tin Người Bán & Giao dịch */}

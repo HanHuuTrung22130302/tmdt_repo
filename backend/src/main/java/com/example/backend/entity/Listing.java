@@ -41,6 +41,10 @@ public class Listing {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    @Column(name = "ai_description", columnDefinition = "TEXT")
+    private String aiDescription;
+
+
     @Column(nullable = false, precision = 15, scale = 2)
     private BigDecimal price;
 

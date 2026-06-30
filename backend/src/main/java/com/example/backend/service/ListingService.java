@@ -35,6 +35,8 @@ public class ListingService {
     private final BrandRepository brandRepository;
     private final CloudinaryService cloudinaryService;
     private final NotificationRepository notificationRepository;
+    private final OllamaService ollamaService;
+
 
     @Transactional
     public ListingResponse createListing(ListingCreateRequest request) throws IOException {
@@ -102,10 +104,19 @@ public class ListingService {
             }
         }
 
+        // Generate AI Review
+        try {
+            String aiReview = ollamaService.generateReview(listing);
+            listing.setAiDescription(aiReview);
+        } catch (Exception e) {
+            System.err.println("Lỗi khi sinh đánh giá AI: " + e.getMessage());
+        }
+
         Listing savedListing = listingRepository.save(listing);
 
         return ListingResponse.fromEntity(savedListing);
     }
+
 
     @Transactional
     public Page<ListingResponse> getPendingListings(Pageable pageable) {

@@ -48,6 +48,8 @@ public class ListingResponse {
     private String orderStatus;
     private Long activeOrderId;
     private LocalDateTime createdAt;
+    private String aiDescription;
+
 
 
     @Getter
@@ -149,7 +151,9 @@ public class ListingResponse {
                 .orderStatus(orderStatus)
                 .activeOrderId(activeOrderId)
                 .createdAt(listing.getCreatedAt())
+                .aiDescription(listing.getAiDescription())
                 .build();
+
 
     }
 

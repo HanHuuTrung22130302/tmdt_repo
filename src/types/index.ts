@@ -43,6 +43,8 @@ export interface Listing {
   activeOrderId?: number;
   createdAt: Date;
   updatedAt: Date;
+  aiDescription?: string;
+
   seller?: User;
 }
 
