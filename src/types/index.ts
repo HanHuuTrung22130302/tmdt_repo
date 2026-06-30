@@ -22,7 +22,12 @@ export interface Listing {
   storage: string;
   gpu?: string;
   screen?: string;
+  battery?: string;
+  weight?: string;
+  color?: string;
+  warrantyInfo?: string;
   condition: 'new' | 'like_new' | 'used' | 'refurbished';
+
   price: number;
   description: string;
   location: string;

@@ -80,8 +80,12 @@ public class UserListingService {
             spec.setGpu(request.getGpu());
             spec.setScreen(request.getScreen());
             spec.setLaptopCondition(request.getLaptopCondition());
-            // Cập nhật thêm battery, weight, color, warrantyInfo nếu cần...
+            spec.setBattery(request.getBattery());
+            spec.setWeight(request.getWeight());
+            spec.setColor(request.getColor());
+            spec.setWarrantyInfo(request.getWarrantyInfo());
         }
+
 
         // 3. Xử lý Hình ảnh
         // Xóa những ảnh cũ KHÔNG nằm trong danh sách retainedImages
