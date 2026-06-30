@@ -32,6 +32,8 @@ public class OrderController {
 
     private final VoucherRepository voucherRepository;
 
+    private final WalletTransactionRepository walletTransactionRepository;
+
     @PostMapping("/create")
     public Object createOrder(
             @RequestBody Map<String, String> body
@@ -233,14 +235,22 @@ public String confirmReceived(
     User seller =
             order.getSeller();
 
-    seller.setBalance(
+    // seller.setBalance(
+    //         seller.getBalance()
+    //                 + order.getAmount()
+    //                 .doubleValue()
+    // );
+    // userRepository.save(seller);
 
-            seller.getBalance()
-                    + order.getAmount()
-                    .doubleValue()
-    );
-
-    userRepository.save(seller);
+    WalletTransaction transaction = WalletTransaction.builder()
+            .user(seller)
+            .amount(order.getAmount())
+            .type("+")
+            .description("Nhận tiền từ đơn hàng #" + order.getId())
+            .status("PENDING") // CHỜ ADMIN DUYỆT
+            .createdAt(LocalDateTime.now())
+            .build();
+    walletTransactionRepository.save(transaction);
 
     order.setStatus(
             OrderStatus.COMPLETED
@@ -265,6 +275,26 @@ public String confirmReceived(
 public String cancelOrder(@PathVariable Long orderId) {
     Order order = orderRepository.findById(orderId)
             .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng"));
+            
+    // Nếu đơn hàng đã thanh toán qua VNPAY, tiến hành hoàn tiền vào ví người mua (KHÔNG CẦN DUYỆT)
+    if (order.getPaymentMethod() != null && order.getPaymentMethod().equals("VNPAY") && 
+        (order.getStatus() == OrderStatus.PAID_HOLDING || order.getStatus() == OrderStatus.SHIPPING)) {
+        
+        User buyer = order.getBuyer();
+        buyer.setBalance(buyer.getBalance() + order.getAmount().doubleValue());
+        userRepository.save(buyer);
+        
+        WalletTransaction transaction = WalletTransaction.builder()
+                .user(buyer)
+                .amount(order.getAmount())
+                .type("+")
+                .description("Hoàn tiền đơn hàng bị hủy #" + order.getId())
+                .status("APPROVED")
+                .createdAt(LocalDateTime.now())
+                .build();
+        walletTransactionRepository.save(transaction);
+    }
+            
     order.setStatus(OrderStatus.CANCELLED);
     order.setUpdatedAt(LocalDateTime.now());
     orderRepository.save(order);

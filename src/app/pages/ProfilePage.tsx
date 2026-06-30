@@ -10,7 +10,8 @@ import {
   Heart,
   MessageCircle,
   Star,
-  Bell
+  Bell,
+  Wallet
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useNavigate } from 'react-router';
@@ -173,14 +174,24 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            {/* BUTTON */}
-            <button 
-              onClick={() => navigate('/edit-profile')} 
-              className="px-6 py-3 bg-white text-blue-600 font-semibold rounded-xl hover:bg-gray-100 transition-all flex items-center gap-2 shadow-lg"
-            >
-              <Edit className="w-5 h-5" />
-              Chỉnh sửa hồ sơ
-            </button>
+            {/* BUTTONS */}
+            <div className="flex flex-col sm:flex-row gap-3">
+              <button 
+                onClick={() => navigate('/wallet')} 
+                className="px-6 py-3 bg-blue-600 text-white font-semibold rounded-xl hover:bg-blue-700 transition-all flex items-center gap-2 shadow-lg"
+              >
+                <Wallet className="w-5 h-5" />
+                Ví của tôi
+              </button>
+
+              <button 
+                onClick={() => navigate('/edit-profile')} 
+                className="px-6 py-3 bg-white text-blue-600 font-semibold rounded-xl hover:bg-gray-100 transition-all flex items-center gap-2 shadow-lg"
+              >
+                <Edit className="w-5 h-5" />
+                Chỉnh sửa hồ sơ
+              </button>
+            </div>
           </div>
         </div>
       </div>

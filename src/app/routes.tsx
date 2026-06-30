@@ -20,6 +20,7 @@ import CheckoutPage from './pages/CheckoutPage';
 import PaymentSuccessPage from './pages/PaymentSuccessPage';
 import PaymentFailedPage from './pages/PaymentFailedPage';
 import OrdersPage from './pages/OrdersPage';
+import WalletPage from './pages/WalletPage';
 
 export const router = createBrowserRouter([
   {
@@ -100,7 +101,11 @@ export const router = createBrowserRouter([
       },
       {
         path:"/orders",
-  element:<OrdersPage />
+        element:<OrdersPage />
+      },
+      {
+        path:"/wallet",
+        element:<WalletPage />
       },
       {
         path: '*',
