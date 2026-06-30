@@ -29,5 +29,8 @@ public class WalletTransaction {
 
     private String description;
 
+    @Builder.Default
+    private String status = "APPROVED"; // PENDING, APPROVED, REJECTED
+
     private LocalDateTime createdAt;
 }

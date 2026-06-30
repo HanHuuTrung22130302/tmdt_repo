@@ -1,6 +1,7 @@
 import { RouterProvider } from 'react-router';
 import { AppProvider } from '../context/AppContext';
 import { router } from './routes';
+import WalletPage from './pages/WalletPage';
 import React, { useEffect } from 'react';
 import { Toaster, toast } from 'sonner';
 
