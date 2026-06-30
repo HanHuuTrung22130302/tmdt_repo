@@ -42,6 +42,10 @@ public class Listing {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    @Column(name = "ai_description", columnDefinition = "TEXT")
+    private String aiDescription;
+
+
     @Column(nullable = false, precision = 15, scale = 2)
     private BigDecimal price;
 
@@ -91,8 +95,9 @@ public class Listing {
     private List<ListingReport> reports = new ArrayList<>();
 
     @OneToMany(mappedBy = "listing", cascade = CascadeType.ALL, orphanRemoval = true)
-    @JsonIgnore
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private List<Order> orders = new ArrayList<>();
+
 
     @CreationTimestamp
 

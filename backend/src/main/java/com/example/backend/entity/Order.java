@@ -46,9 +46,11 @@ public class Order {
             "images",
             "boosts",
             "reports",
-            "spec"
+            "spec",
+            "orders"
     })
     private Listing listing;
+
 
     private BigDecimal amount;
 

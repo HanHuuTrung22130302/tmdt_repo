@@ -42,6 +42,10 @@ public class UserListingService {
     @Autowired
     private BrandRepository brandRepository; // Cần để lấy Brand khi sửa
 
+    @Autowired
+    private OllamaService ollamaService;
+
+
     // ==========================================
     // CHỨC NĂNG SỬA TIN
     // ==========================================
@@ -80,8 +84,12 @@ public class UserListingService {
             spec.setGpu(request.getGpu());
             spec.setScreen(request.getScreen());
             spec.setLaptopCondition(request.getLaptopCondition());
-            // Cập nhật thêm battery, weight, color, warrantyInfo nếu cần...
+            spec.setBattery(request.getBattery());
+            spec.setWeight(request.getWeight());
+            spec.setColor(request.getColor());
+            spec.setWarrantyInfo(request.getWarrantyInfo());
         }
+
 
         // 3. Xử lý Hình ảnh
         // Xóa những ảnh cũ KHÔNG nằm trong danh sách retainedImages
@@ -103,12 +111,33 @@ public class UserListingService {
             }
         }
 
-        // 4. Đặt lại trạng thái chờ duyệt (Tùy logic của bạn, thường sửa tin xong phải duyệt lại)
-        // listing.setStatus(ListingStatus.PENDING_APPROVAL);
-
         Listing updatedListing = userListingRepository.save(listing);
+
+        // Regenerate AI Review on update asynchronously in background
+        final Long targetListingId = updatedListing.getId();
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try {
+                // Sleep for 1 second to ensure the main transaction commits the listing first
+                Thread.sleep(1000);
+                userListingRepository.findById(targetListingId).ifPresent(lst -> {
+                    try {
+                        String aiReview = ollamaService.generateReview(lst);
+                        lst.setAiDescription(aiReview);
+
+                        userListingRepository.save(lst);
+                    } catch (Exception e) {
+                        System.err.println("Lỗi gọi Ollama trong background khi sửa tin: " + e.getMessage());
+                    }
+                });
+            } catch (Exception e) {
+                System.err.println("Lỗi khi tái sinh đánh giá AI chạy ngầm: " + e.getMessage());
+            }
+        });
+
         return ListingResponse.fromEntity(updatedListing);
     }
+
+
 
     // ==========================================
     // CHỨC NĂNG XÓA TIN

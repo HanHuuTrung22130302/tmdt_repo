@@ -35,6 +35,8 @@ public class ListingService {
     private final BrandRepository brandRepository;
     private final CloudinaryService cloudinaryService;
     private final NotificationRepository notificationRepository;
+    private final OllamaService ollamaService;
+
 
     @Transactional
     public ListingResponse createListing(ListingCreateRequest request) throws IOException {
@@ -104,22 +106,34 @@ public class ListingService {
 
         Listing savedListing = listingRepository.save(listing);
 
+        // Generate AI Review asynchronously in background
+        final Long listingId = savedListing.getId();
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try {
+                // Sleep for 1 second to ensure the main transaction commits the listing first
+                Thread.sleep(1000);
+                listingRepository.findById(listingId).ifPresent(lst -> {
+                    try {
+                        String aiReview = ollamaService.generateReview(lst);
+                        lst.setAiDescription(aiReview);
+                        listingRepository.save(lst);
+                    } catch (Exception e) {
+                        System.err.println("Lỗi gọi Ollama trong background: " + e.getMessage());
+                    }
+                });
+            } catch (Exception e) {
+                System.err.println("Lỗi khi sinh đánh giá AI chạy ngầm: " + e.getMessage());
+            }
+        });
+
         return ListingResponse.fromEntity(savedListing);
     }
+
+
 
     @Transactional
     public Page<ListingResponse> getPendingListings(Pageable pageable) {
         return listingRepository.findByStatus(ListingStatus.PENDING_APPROVAL, pageable)
-                .map(ListingResponse::fromEntity);
-    }
-
-    @Transactional
-    public Page<ListingResponse> getAllListingsForAdmin(String search, Pageable pageable) {
-        if (search != null && !search.trim().isEmpty()) {
-            return listingRepository.findByTitleContainingIgnoreCase(search, pageable)
-                    .map(ListingResponse::fromEntity);
-        }
-        return listingRepository.findAll(pageable)
                 .map(ListingResponse::fromEntity);
     }
 
@@ -288,3 +302,4 @@ public class ListingService {
         );
     }
 }
+
