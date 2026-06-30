@@ -111,17 +111,32 @@ public class UserListingService {
             }
         }
 
-        // Regenerate AI Review on update
-        try {
-            String aiReview = ollamaService.generateReview(listing);
-            listing.setAiDescription(aiReview);
-        } catch (Exception e) {
-            System.err.println("Lỗi khi tái sinh đánh giá AI: " + e.getMessage());
-        }
-
         Listing updatedListing = userListingRepository.save(listing);
+
+        // Regenerate AI Review on update asynchronously in background
+        final Long targetListingId = updatedListing.getId();
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try {
+                // Sleep for 1 second to ensure the main transaction commits the listing first
+                Thread.sleep(1000);
+                userListingRepository.findById(targetListingId).ifPresent(lst -> {
+                    try {
+                        String aiReview = ollamaService.generateReview(lst);
+                        lst.setAiDescription(aiReview);
+
+                        userListingRepository.save(lst);
+                    } catch (Exception e) {
+                        System.err.println("Lỗi gọi Ollama trong background khi sửa tin: " + e.getMessage());
+                    }
+                });
+            } catch (Exception e) {
+                System.err.println("Lỗi khi tái sinh đánh giá AI chạy ngầm: " + e.getMessage());
+            }
+        });
+
         return ListingResponse.fromEntity(updatedListing);
     }
+
 
 
     // ==========================================

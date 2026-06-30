@@ -55,10 +55,8 @@ public class PromptBuilder {
                 "   * Khả năng làm đồ họa và dựng video\n" +
                 "   * Khả năng làm việc với AI/Machine Learning\n" +
                 "   * Khả năng chơi game\n" +
-                "   * Thời lượng pin (ước lượng dựa trên thông tin pin)\n" +
-                "   * Các ưu điểm lớn\n" +
-                "   * Những điểm cần lưu ý khi mua máy này\n" +
-                "   * Đối tượng người dùng phù hợp nhất\n\n" +
+                "   * Thời lượng pin (ước lượng dựa trên thông tin pin)\n\n" +
                 "Hãy bắt đầu bài đánh giá ngay dưới đây:";
+
     }
 }
