@@ -1,6 +1,7 @@
 package com.example.backend.entity;
 
 import com.example.backend.enums.ListingStatus;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -90,6 +91,7 @@ public class Listing {
     private List<ListingReport> reports = new ArrayList<>();
 
     @OneToMany(mappedBy = "listing", cascade = CascadeType.ALL, orphanRemoval = true)
+    @JsonIgnore
     private List<Order> orders = new ArrayList<>();
 
     @CreationTimestamp

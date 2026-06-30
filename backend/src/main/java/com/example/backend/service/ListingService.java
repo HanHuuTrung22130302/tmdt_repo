@@ -114,6 +114,16 @@ public class ListingService {
     }
 
     @Transactional
+    public Page<ListingResponse> getAllListingsForAdmin(String search, Pageable pageable) {
+        if (search != null && !search.trim().isEmpty()) {
+            return listingRepository.findByTitleContainingIgnoreCase(search, pageable)
+                    .map(ListingResponse::fromEntity);
+        }
+        return listingRepository.findAll(pageable)
+                .map(ListingResponse::fromEntity);
+    }
+
+    @Transactional
     public ListingResponse getListingByIdForAdmin(Long id) {
         Listing listing = listingRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy tin đăng"));
@@ -278,4 +288,3 @@ public class ListingService {
         );
     }
 }
-

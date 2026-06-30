@@ -1,14 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { Check, X, Eye, Flag, Trash2, X as CloseIcon, LayoutDashboard, Users, FileText, AlertTriangle, Search, Ban, Unlock, LogOut, Ticket, Edit } from 'lucide-react';
+import { Check, X, Eye, Flag, Trash2, X as CloseIcon, LayoutDashboard, Users, FileText, AlertTriangle, Search, Ban, Unlock, LogOut, Ticket, Edit, List, DollarSign } from 'lucide-react';
 import { adminService, ReportResponse, Voucher } from '../../services/adminService';
 import { Listing, User } from '../../types';
 import { CONDITIONS } from '../../utils/constants';
 import { useNavigate } from 'react-router-dom';
 
 export default function AdminPage() {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'pending' | 'reported' | 'vouchers'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'all_listings' | 'pending' | 'reported' | 'vouchers' | 'wallet'>('dashboard');
+  const [allListings, setAllListings] = useState<Listing[]>([]);
   const [pendingListings, setPendingListings] = useState<Listing[]>([]);
   const [pendingReports, setPendingReports] = useState<ReportResponse[]>([]);
+  const [pendingWalletTxs, setPendingWalletTxs] = useState<any[]>([]);
   const [vouchers, setVouchers] = useState<Voucher[]>([]);
   const [users, setUsers] = useState<any[]>([]);
   const [stats, setStats] = useState<any>(null);
@@ -53,6 +55,9 @@ export default function AdminPage() {
       } else if (activeTab === 'users') {
         const data = await adminService.getUsers(0, 50);
         setUsers(data.content || []);
+      } else if (activeTab === 'all_listings') {
+        const data = await adminService.getAllListings(0, 50);
+        setAllListings(data.content || []);
       } else if (activeTab === 'pending') {
         const data = await adminService.getPendingListings();
         setPendingListings(data);
@@ -62,6 +67,9 @@ export default function AdminPage() {
       } else if (activeTab === 'vouchers') {
         const data = await adminService.getVouchers();
         setVouchers(data);
+      } else if (activeTab === 'wallet') {
+        const data = await adminService.getPendingWalletTransactions();
+        setPendingWalletTxs(data);
       }
     } catch (error) {
       console.error('Error fetching data:', error);
@@ -76,6 +84,7 @@ export default function AdminPage() {
       await adminService.approveListing(listingId, adminId);
       alert('Tin đăng đã được duyệt!');
       setPendingListings(prev => prev.filter(l => l.id !== String(listingId) && l.id !== listingId));
+      if (activeTab === 'all_listings') fetchData();
     } catch (error) {
       alert('Duyệt tin thất bại!');
     }
@@ -88,6 +97,7 @@ export default function AdminPage() {
         await adminService.rejectListing(listingId, adminId, reason);
         alert('Tin đăng đã bị từ chối!');
         setPendingListings(prev => prev.filter(l => l.id !== String(listingId) && l.id !== listingId));
+        if (activeTab === 'all_listings') fetchData();
       } catch (error) {
         alert('Từ chối tin thất bại!');
       }
@@ -248,6 +258,16 @@ export default function AdminPage() {
           </button>
 
           <button
+            onClick={() => setActiveTab('all_listings')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
+              activeTab === 'all_listings' ? 'bg-white/20 font-semibold shadow-inner' : 'hover:bg-white/10 text-blue-100'
+            }`}
+          >
+            <List className="w-5 h-5" />
+            Danh sách bài đăng
+          </button>
+
+          <button
             onClick={() => setActiveTab('pending')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
               activeTab === 'pending' ? 'bg-white/20 font-semibold shadow-inner' : 'hover:bg-white/10 text-blue-100'
@@ -255,6 +275,16 @@ export default function AdminPage() {
           >
             <FileText className="w-5 h-5" />
             Duyệt tin đăng
+          </button>
+
+          <button
+            onClick={() => setActiveTab('wallet')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
+              activeTab === 'wallet' ? 'bg-white/20 font-semibold shadow-inner' : 'hover:bg-white/10 text-blue-100'
+            }`}
+          >
+            <DollarSign className="w-5 h-5" />
+            Duyệt Tiền Bán Hàng
           </button>
 
           <button
@@ -293,6 +323,7 @@ export default function AdminPage() {
           <h2 className="text-xl font-semibold text-gray-800">
             {activeTab === 'dashboard' && 'Tổng quan hệ thống'}
             {activeTab === 'users' && 'Quản lý người dùng'}
+            {activeTab === 'all_listings' && 'Danh sách toàn bộ bài đăng'}
             {activeTab === 'pending' && 'Kiểm duyệt tin đăng'}
             {activeTab === 'reported' && 'Xử lý khiếu nại'}
             {activeTab === 'vouchers' && 'Quản lý mã giảm giá'}
@@ -392,6 +423,75 @@ export default function AdminPage() {
                               ) : (
                                 <button onClick={() => handleUnbanUser(u.id)} className="flex items-center gap-1 px-3 py-1.5 bg-green-50 text-green-600 rounded hover:bg-green-100 transition-colors text-sm font-medium">
                                   <Unlock className="w-4 h-4" /> Mở khóa
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* ALL LISTINGS VIEW */}
+              {activeTab === 'all_listings' && (
+                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                  <div className="p-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+                    <h3 className="font-semibold text-gray-800">Tất cả bài đăng</h3>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-gray-50 text-gray-500 text-sm border-b border-gray-200">
+                          <th className="p-4 font-medium">Tiêu đề</th>
+                          <th className="p-4 font-medium">Người bán</th>
+                          <th className="p-4 font-medium">Giá (VNĐ)</th>
+                          <th className="p-4 font-medium">Trạng thái</th>
+                          <th className="p-4 font-medium text-center">Hành động</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {allListings.map(listing => (
+                          <tr key={listing.id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
+                            <td className="p-4">
+                              <div className="flex items-center gap-3">
+                                <div className="w-12 h-12 rounded-lg overflow-hidden bg-gray-100 flex-shrink-0">
+                                  <img src={listing.images && listing.images.length > 0 ? listing.images[0] : (listing.thumbnailUrl || 'https://placehold.co/50')} alt={listing.title} className="w-full h-full object-cover" />
+                                </div>
+                                <div>
+                                  <div className="font-medium text-gray-900 line-clamp-1">{listing.title}</div>
+                                  <div className="text-xs text-gray-500">{listing.brandName}</div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="p-4 text-gray-600">{listing.seller?.fullName || 'N/A'}</td>
+                            <td className="p-4 font-medium text-red-600">{listing.price.toLocaleString('vi-VN')} ₫</td>
+                            <td className="p-4">
+                              <span className={`px-3 py-1 rounded-full text-xs font-medium ${
+                                listing.status === 'APPROVED' ? 'bg-green-100 text-green-700' :
+                                listing.status === 'PENDING_APPROVAL' ? 'bg-orange-100 text-orange-700' :
+                                listing.status === 'REJECTED' ? 'bg-red-100 text-red-700' :
+                                'bg-gray-100 text-gray-700'
+                              }`}>
+                                {listing.status === 'APPROVED' ? 'Đã duyệt' : 
+                                 listing.status === 'PENDING_APPROVAL' ? 'Chờ duyệt' : 
+                                 listing.status === 'REJECTED' ? 'Từ chối' : 
+                                 listing.status}
+                              </span>
+                            </td>
+                            <td className="p-4 flex items-center justify-center gap-2">
+                              <button onClick={() => openListingDetail(listing.id)} className="p-2 bg-blue-50 text-blue-600 rounded hover:bg-blue-100 transition-colors" title="Xem chi tiết">
+                                <Eye className="w-4 h-4" />
+                              </button>
+                              {listing.status === 'APPROVED' && (
+                                <button onClick={() => handleReject(listing.id)} className="p-2 bg-red-50 text-red-600 rounded hover:bg-red-100 transition-colors" title="Từ chối/Gỡ tin">
+                                  <X className="w-4 h-4" />
+                                </button>
+                              )}
+                              {listing.status === 'PENDING_APPROVAL' && (
+                                <button onClick={() => handleApprove(listing.id)} className="p-2 bg-green-50 text-green-600 rounded hover:bg-green-100 transition-colors" title="Duyệt">
+                                  <Check className="w-4 h-4" />
                                 </button>
                               )}
                             </td>
@@ -553,6 +653,81 @@ export default function AdminPage() {
                             </td>
                           </tr>
                         ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* WALLET TRANSACTIONS VIEW */}
+              {activeTab === 'wallet' && (
+                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                  <div className="p-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+                    <h3 className="font-semibold text-gray-800">Giao dịch Ví chờ duyệt</h3>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-gray-50 text-gray-500 text-sm border-b border-gray-200">
+                          <th className="p-4 font-medium">ID</th>
+                          <th className="p-4 font-medium">Người dùng</th>
+                          <th className="p-4 font-medium">Loại</th>
+                          <th className="p-4 font-medium">Số tiền</th>
+                          <th className="p-4 font-medium">Mô tả</th>
+                          <th className="p-4 font-medium">Ngày tạo</th>
+                          <th className="p-4 font-medium">Hành động</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pendingWalletTxs.map(tx => (
+                          <tr key={tx.id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
+                            <td className="p-4 font-bold text-gray-900">#{tx.id}</td>
+                            <td className="p-4 text-gray-600 font-medium">{tx.user?.fullName || tx.user?.email || 'N/A'}</td>
+                            <td className="p-4">
+                              <span className={`px-2 py-1 rounded text-xs font-bold ${tx.type === '+' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                                {tx.type === '+' ? 'Cộng tiền' : 'Trừ tiền'}
+                              </span>
+                            </td>
+                            <td className="p-4 font-bold text-gray-900">{tx.amount.toLocaleString('vi-VN')} ₫</td>
+                            <td className="p-4 text-gray-600 max-w-xs truncate">{tx.description}</td>
+                            <td className="p-4 text-gray-500 text-sm">{new Date(tx.createdAt).toLocaleString('vi-VN')}</td>
+                            <td className="p-4 flex flex-wrap gap-2">
+                              <button 
+                                onClick={async () => {
+                                  if (window.confirm('Xác nhận DUYỆT giao dịch này?')) {
+                                    try {
+                                      await adminService.approveWalletTransaction(tx.id);
+                                      alert('Duyệt thành công!');
+                                      fetchData();
+                                    } catch (e) { alert('Duyệt thất bại!'); }
+                                  }
+                                }} 
+                                className="px-3 py-1 bg-green-50 text-green-600 hover:bg-green-100 font-medium rounded transition-colors text-sm">
+                                Duyệt
+                              </button>
+                              <button 
+                                onClick={async () => {
+                                  if (window.confirm('Xác nhận TỪ CHỐI giao dịch này?')) {
+                                    try {
+                                      await adminService.rejectWalletTransaction(tx.id);
+                                      alert('Từ chối thành công!');
+                                      fetchData();
+                                    } catch (e) { alert('Từ chối thất bại!'); }
+                                  }
+                                }} 
+                                className="px-3 py-1 bg-red-50 text-red-600 hover:bg-red-100 font-medium rounded transition-colors text-sm">
+                                Từ chối
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                        {pendingWalletTxs.length === 0 && (
+                          <tr>
+                            <td colSpan={7} className="p-8 text-center text-gray-500">
+                              Không có giao dịch nào đang chờ duyệt
+                            </td>
+                          </tr>
+                        )}
                       </tbody>
                     </table>
                   </div>
