@@ -169,6 +169,11 @@ export default function OrdersPage() {
           text: 'Đang giao tới người mua',
           color: 'bg-orange-50 text-orange-700 border-orange-200'
         };
+      case 'DELIVERED_TO_BUYER':
+        return {
+          text: 'Đã giao hàng (Chờ xác nhận)',
+          color: 'bg-teal-50 text-teal-800 border-teal-200 font-bold'
+        };
       case 'COMPLETED':
         return {
           text: 'Hoàn thành',
@@ -276,6 +281,7 @@ export default function OrdersPage() {
               <option value="REJECTED_AT_HUB">Từ chối kiểm duyệt (Trả lại seller)</option>
               <option value="PAID_HOLDING">Đang tạm giữ tiền</option>
               <option value="SHIPPING">Đang giao tới người mua</option>
+              <option value="DELIVERED_TO_BUYER">Đã giao hàng (Chờ xác nhận)</option>
               <option value="COMPLETED">Hoàn thành</option>
               <option value="CANCELLED">Đã hủy</option>
               <option value="RETURNING_TO_HUB">Đang hoàn về Hub</option>
@@ -525,7 +531,7 @@ export default function OrdersPage() {
                         
                         <div className="flex items-center gap-2">
                           <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
-                            ['RECEIVED_AT_HUB', 'REJECTED_AT_HUB', 'SHIPPING', 'COMPLETED', 'RETURNING_TO_HUB', 'RETURNED_TO_HUB', 'RETURNING_TO_SELLER', 'RETURNED_TO_SELLER'].includes(order.status)
+                            ['RECEIVED_AT_HUB', 'REJECTED_AT_HUB', 'SHIPPING', 'DELIVERED_TO_BUYER', 'COMPLETED', 'RETURNING_TO_HUB', 'RETURNED_TO_HUB', 'RETURNING_TO_SELLER', 'RETURNED_TO_SELLER'].includes(order.status)
                               ? 'bg-green-500 text-white'
                               : order.status === 'SHIPPING_TO_HUB' ? 'bg-blue-500 text-white animate-pulse' : 'bg-gray-200 text-gray-600'
                           }`}>2</div>
@@ -535,7 +541,7 @@ export default function OrdersPage() {
 
                         <div className="flex items-center gap-2">
                           <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
-                            ['COMPLETED'].includes(order.status)
+                            ['DELIVERED_TO_BUYER', 'COMPLETED'].includes(order.status)
                               ? 'bg-green-500 text-white'
                               : order.status === 'SHIPPING' ? 'bg-blue-500 text-white animate-pulse' : 'bg-gray-200 text-gray-600'
                           }`}>3</div>
@@ -576,9 +582,26 @@ export default function OrdersPage() {
                             </button>
                           )}
 
+                          {order.status === 'DELIVERED_TO_BUYER' && (
+                            <div className="flex flex-col gap-3 w-full bg-emerald-50 border border-emerald-100 rounded-2xl p-4">
+                              <span className="text-xs text-emerald-800 font-bold flex items-center gap-1.5">
+                                <span>🎉</span> Đơn hàng đã giao thành công tới bạn lúc: {new Date(order.deliveredAtBuyerAt || order.updatedAt).toLocaleString('vi-VN')}
+                              </span>
+                              <span className="text-xs text-gray-500 font-semibold leading-relaxed">
+                                ⚠️ Bạn có tối đa 3 ngày để trải nghiệm thiết bị. Nếu không có vấn đề gì hoặc bạn bấm xác nhận bên dưới, hệ thống sẽ gửi yêu cầu giải ngân đối soát cho Người bán lên Ban quản trị. Nếu quá 3 ngày không phản hồi, hệ thống sẽ tự động quyết toán tiền cho Người bán.
+                              </span>
+                              <button
+                                onClick={() => confirmReceived(order.id)}
+                                className="px-6 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-xl text-sm font-bold transition-all shadow-sm flex items-center justify-center gap-1 self-end sm:self-start"
+                              >
+                                Đã nhận máy ổn định (Quyết toán)
+                              </button>
+                            </div>
+                          )}
+
                           {order.status === 'COMPLETED' && (
                             <span className="px-4 py-2 bg-green-50 text-green-700 border border-green-200 rounded-xl text-xs font-bold">
-                              ✅ Giao dịch hoàn tất
+                              ✅ Giao dịch hoàn tất (Đã gửi yêu cầu quyết toán)
                             </span>
                           )}
                         </>
@@ -604,6 +627,15 @@ export default function OrdersPage() {
                           {order.status === 'SHIPPING_TO_HUB' && (
                             <div className="text-xs text-blue-700 bg-blue-50 px-4 py-3 rounded-xl border border-blue-100 font-medium">
                               📦 Vui lòng đóng gói máy, ghi kèm mã vận đơn <span className="font-mono font-bold underline">{order.shippingCodeToHub}</span> và giao cho shipper bưu tá GHN thu gom.
+                            </div>
+                          )}
+
+                          {order.status === 'DELIVERED_TO_BUYER' && (
+                            <div className="text-xs text-teal-700 bg-teal-50 px-4 py-3 rounded-xl border border-teal-100 font-medium w-full">
+                              📦 Đơn hàng đã giao thành công tới Người mua lúc: {new Date(order.deliveredAtBuyerAt || order.updatedAt).toLocaleString('vi-VN')}.
+                              <p className="mt-1.5 text-gray-500 font-semibold">
+                                Người mua có tối đa 3 ngày kiểm tra máy. Sau 3 ngày (hoặc ngay khi người mua bấm xác nhận), hệ thống sẽ tạo yêu cầu thanh toán gửi đến Ban quản trị duyệt và cộng tiền vào số dư ví của bạn.
+                              </p>
                             </div>
                           )}
                         </>

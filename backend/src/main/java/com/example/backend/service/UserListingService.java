@@ -22,6 +22,9 @@ public class UserListingService {
     @Autowired
     private UserListingRepository userListingRepository;
 
+    @Autowired
+    private com.example.backend.repository.ListingRepository listingRepository;
+
     public Page<ListingResponse> getMyListings(Long userId, int page, int size) {
         // Tạo cấu hình phân trang
         Pageable pageable = PageRequest.of(page, size);
@@ -57,6 +60,12 @@ public class UserListingService {
         // Xác thực quyền sở hữu
         if (!listing.getSeller().getId().equals(request.getUserId())) {
             throw new RuntimeException("Bạn không có quyền sửa tin đăng này");
+        }
+
+        // Guard: prevent editing if sold or in escrow transaction
+        if (listing.getStatus() == com.example.backend.enums.ListingStatus.SOLD 
+                || listing.getStatus() == com.example.backend.enums.ListingStatus.HIDDEN) {
+            throw new RuntimeException("Không thể sửa tin đăng khi sản phẩm đã bán hoặc đang trong giao dịch");
         }
 
         // 1. Cập nhật thông tin cơ bản
@@ -111,6 +120,10 @@ public class UserListingService {
             }
         }
 
+        // Reset status to PENDING_APPROVAL and clear rejection reason so it goes back to admin approval queue
+        listing.setStatus(com.example.backend.enums.ListingStatus.PENDING_APPROVAL);
+        listing.setRejectionReason(null);
+
         Listing updatedListing = userListingRepository.save(listing);
 
         // Regenerate AI Review on update asynchronously in background
@@ -119,12 +132,12 @@ public class UserListingService {
             try {
                 // Sleep for 1 second to ensure the main transaction commits the listing first
                 Thread.sleep(1000);
-                userListingRepository.findById(targetListingId).ifPresent(lst -> {
+                listingRepository.findByIdWithDetails(targetListingId).ifPresent(lst -> {
                     try {
                         String aiReview = ollamaService.generateReview(lst);
                         lst.setAiDescription(aiReview);
 
-                        userListingRepository.save(lst);
+                        listingRepository.save(lst);
                     } catch (Exception e) {
                         System.err.println("Lỗi gọi Ollama trong background khi sửa tin: " + e.getMessage());
                     }

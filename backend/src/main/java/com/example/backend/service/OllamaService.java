@@ -25,7 +25,7 @@ public class OllamaService {
     private String model;
 
     private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
+            .connectTimeout(Duration.ofSeconds(60))
             .build();
 
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -45,7 +45,7 @@ public class OllamaService {
                     .uri(URI.create(baseUrl + "/api/generate"))
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(jsonRequest, StandardCharsets.UTF_8))
-                    .timeout(Duration.ofSeconds(180))
+                    .timeout(Duration.ofSeconds(300))
                     .build();
 
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));

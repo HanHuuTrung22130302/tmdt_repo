@@ -330,6 +330,13 @@ export default function MyListingsPage() {
                           <span className="px-2 py-0.5 bg-gray-100 rounded-md">{listing.ram || 'N/A'}</span>
                           <span className="px-2 py-0.5 bg-gray-100 rounded-md">{listing.storage || 'N/A'}</span>
                         </div>
+
+                        {listing.status === 'REJECTED' && listing.rejectionReason && (
+                          <div className="mt-2.5 text-xs text-red-600 bg-red-50 border border-red-100 rounded-xl p-2.5 font-semibold flex flex-col gap-1">
+                            <span className="text-[10px] text-red-500 uppercase tracking-wider font-extrabold">Lý do từ chối:</span>
+                            <span className="leading-relaxed">{listing.rejectionReason}</span>
+                          </div>
+                        )}
                       </div>
                     </div>
 

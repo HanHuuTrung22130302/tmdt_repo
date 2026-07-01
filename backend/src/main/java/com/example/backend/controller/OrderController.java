@@ -32,6 +32,8 @@ public class OrderController {
 
     private final VoucherRepository voucherRepository;
 
+    private final com.example.backend.repository.WalletTransactionRepository walletTransactionRepository;
+
     @PostMapping("/create")
     public Object createOrder(
             @RequestBody Map<String, String> body
@@ -153,6 +155,7 @@ public class OrderController {
         for (Order o : list) {
             syncSingleGhn(o);
         }
+        checkAndCompleteTimeoutOrders(list);
         return list;
     }
 
@@ -162,6 +165,7 @@ public class OrderController {
         for (Order o : list) {
             syncSingleGhn(o);
         }
+        checkAndCompleteTimeoutOrders(list);
         return list;
     }
 @PostMapping("/shipping/{orderId}")
@@ -220,48 +224,40 @@ public Order shipping(
 
     return orderRepository.save(order);
 }
-@PostMapping("/confirm/{orderId}")
-public String confirmReceived(
+    @PostMapping("/confirm/{orderId}")
+    public String confirmReceived(
+            @PathVariable Long orderId
+    ) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng"));
 
-        @PathVariable Long orderId
+        if (order.getStatus() == OrderStatus.COMPLETED) {
+            return "Đơn hàng đã hoàn thành trước đó";
+        }
 
-) {
+        order.setStatus(OrderStatus.COMPLETED);
+        order.setUpdatedAt(LocalDateTime.now());
+        orderRepository.save(order);
 
-    Order order =
-            orderRepository
-                    .findById(orderId)
-                    .orElseThrow();
+        Listing listing = order.getListing();
+        if (listing != null) {
+            listing.setStatus(ListingStatus.SOLD);
+            listingRepository.save(listing);
+        }
 
-    User seller =
-            order.getSeller();
+        // Create pending wallet transaction for seller payout
+        com.example.backend.entity.WalletTransaction transaction = com.example.backend.entity.WalletTransaction.builder()
+                .user(order.getSeller())
+                .amount(order.getAmount())
+                .type("+")
+                .description("Quyết toán đơn hàng #" + order.getId() + " (Người mua xác nhận đã nhận hàng)")
+                .status("PENDING")
+                .createdAt(LocalDateTime.now())
+                .build();
+        walletTransactionRepository.save(transaction);
 
-    seller.setBalance(
-
-            seller.getBalance()
-                    + order.getAmount()
-                    .doubleValue()
-    );
-
-    userRepository.save(seller);
-
-    order.setStatus(
-            OrderStatus.COMPLETED
-    );
-
-    order.setUpdatedAt(
-            LocalDateTime.now()
-    );
-
-    orderRepository.save(order);
-
-    Listing listing = order.getListing();
-    if (listing != null) {
-        listing.setStatus(ListingStatus.SOLD);
-        listingRepository.save(listing);
+        return "Yêu cầu thanh toán đã được gửi tới Quản trị viên duyệt";
     }
-
-    return "Đã chuyển tiền cho seller";
-}
 
     @GetMapping("/{orderId}")
     public org.springframework.http.ResponseEntity<Order> getOrderById(@PathVariable Long orderId) {
@@ -308,6 +304,7 @@ public String confirmReceived(
         for (Order o : list) {
             syncSingleGhn(o);
         }
+        checkAndCompleteTimeoutOrders(list);
         return list;
     }
 
@@ -536,7 +533,8 @@ public String confirmReceived(
                 if (root.has("data") && root.get("data").has("status")) {
                     String ghnStatus = root.get("data").get("status").asText();
                     if ("delivered".equalsIgnoreCase(ghnStatus)) {
-                        order.setStatus(OrderStatus.COMPLETED);
+                        order.setStatus(OrderStatus.DELIVERED_TO_BUYER);
+                        order.setDeliveredAtBuyerAt(LocalDateTime.now());
                         order.setUpdatedAt(LocalDateTime.now());
                         Listing listing = order.getListing();
                         if (listing != null) {
@@ -603,7 +601,8 @@ public String confirmReceived(
             order = orderRepository.findByShippingCodeToBuyer(orderCode).orElse(null);
             if (order != null && order.getStatus() == OrderStatus.SHIPPING) {
                 if ("delivered".equalsIgnoreCase(ghnStatus)) {
-                    order.setStatus(OrderStatus.COMPLETED);
+                    order.setStatus(OrderStatus.DELIVERED_TO_BUYER);
+                    order.setDeliveredAtBuyerAt(LocalDateTime.now());
                     order.setUpdatedAt(LocalDateTime.now());
                     orderRepository.save(order);
                     Listing listing = order.getListing();
@@ -666,7 +665,8 @@ public String confirmReceived(
                 if (root.has("data") && root.get("data").has("status")) {
                     String ghnStatus = root.get("data").get("status").asText();
                     if ("delivered".equalsIgnoreCase(ghnStatus)) {
-                        order.setStatus(OrderStatus.COMPLETED);
+                        order.setStatus(OrderStatus.DELIVERED_TO_BUYER);
+                        order.setDeliveredAtBuyerAt(LocalDateTime.now());
                         order.setUpdatedAt(LocalDateTime.now());
                         updated = true;
                         Listing listing = order.getListing();
@@ -726,6 +726,34 @@ public String confirmReceived(
         if (voucher != null && voucher.getUsedCount() != null && voucher.getUsedCount() > 0) {
             voucher.setUsedCount(voucher.getUsedCount() - 1);
             voucherRepository.save(voucher);
+        }
+    }
+
+    /**
+     * Helper to automatically transition orders from DELIVERED_TO_BUYER to COMPLETED after 3 days,
+     * and queue a pending payout transaction for the admin.
+     */
+    private void checkAndCompleteTimeoutOrders(List<Order> orders) {
+        LocalDateTime threshold = LocalDateTime.now().minusDays(3);
+        for (Order order : orders) {
+            if (order.getStatus() == OrderStatus.DELIVERED_TO_BUYER && order.getDeliveredAtBuyerAt() != null) {
+                if (order.getDeliveredAtBuyerAt().isBefore(threshold)) {
+                    order.setStatus(OrderStatus.COMPLETED);
+                    order.setUpdatedAt(LocalDateTime.now());
+                    orderRepository.save(order);
+
+                    // Create pending wallet transaction for seller
+                    com.example.backend.entity.WalletTransaction transaction = com.example.backend.entity.WalletTransaction.builder()
+                            .user(order.getSeller())
+                            .amount(order.getAmount())
+                            .type("+")
+                            .description("Hệ thống tự động quyết toán đơn hàng #" + order.getId() + " (quá 3 ngày không phản hồi)")
+                            .status("PENDING")
+                            .createdAt(LocalDateTime.now())
+                            .build();
+                    walletTransactionRepository.save(transaction);
+                }
+            }
         }
     }
 }

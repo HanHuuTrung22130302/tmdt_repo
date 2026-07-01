@@ -24,6 +24,7 @@ interface AppContextType {
   // Chat
   conversations: Conversation[];
   unreadCount: number;
+  refreshUnreadCount: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -34,6 +35,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [favoriteIds, setFavoriteIds] = useState<string[]>(['1', '5']);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [conversations] = useState<Conversation[]>([]);
+  const [unreadCount, setUnreadCount] = useState<number>(0);
+
+  const refreshUnreadCount = async () => {
+    if (!user?.id) {
+      setUnreadCount(0);
+      return;
+    }
+    try {
+      const res = await fetch(`http://localhost:8080/api/chat/unread-count/${user.id}`);
+      if (res.ok) {
+        const count = await res.json();
+        setUnreadCount(Number(count));
+      }
+    } catch (e) {
+      console.error('Error fetching unread count:', e);
+    }
+  };
+
+  useEffect(() => {
+    refreshUnreadCount();
+    if (user?.id) {
+      const interval = setInterval(refreshUnreadCount, 15000);
+      return () => clearInterval(interval);
+    }
+  }, [user?.id]);
 
   // Tải user từ localStorage khi app khởi động
   useEffect(() => {
@@ -147,7 +173,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     removeFromCompare,
     clearCompare,
     conversations,
-    unreadCount: 3
+    unreadCount,
+    refreshUnreadCount
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
