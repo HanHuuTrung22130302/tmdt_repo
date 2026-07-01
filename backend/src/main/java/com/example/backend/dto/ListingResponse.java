@@ -47,6 +47,9 @@ public class ListingResponse {
     private String boostPackageName;
     private String orderStatus;
     private Long activeOrderId;
+    private Boolean isSuspiciousAi;
+    private Double aiSuspicionScore;
+    private String aiAnalysisReasons;
     private LocalDateTime createdAt;
     private String aiDescription;
 
@@ -150,6 +153,9 @@ public class ListingResponse {
                 .boostPackageName(boostPackageName)
                 .orderStatus(orderStatus)
                 .activeOrderId(activeOrderId)
+                .isSuspiciousAi(listing.getIsSuspiciousAi())
+                .aiSuspicionScore(listing.getAiSuspicionScore())
+                .aiAnalysisReasons(listing.getAiAnalysisReasons())
                 .createdAt(listing.getCreatedAt())
                 .aiDescription(listing.getAiDescription())
                 .build();

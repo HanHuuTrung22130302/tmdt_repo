@@ -37,7 +37,6 @@ public class ListingService {
     private final NotificationRepository notificationRepository;
     private final OllamaService ollamaService;
 
-
     @Transactional
     public ListingResponse createListing(ListingCreateRequest request) throws IOException {
 
@@ -105,7 +104,7 @@ public class ListingService {
         }
 
         Listing savedListing = listingRepository.save(listing);
-
+      
         // Generate AI Review asynchronously in background
         final Long listingId = savedListing.getId();
         java.util.concurrent.CompletableFuture.runAsync(() -> {

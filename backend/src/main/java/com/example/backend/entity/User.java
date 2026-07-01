@@ -61,6 +61,13 @@ public class User {
     
     private LocalDateTime lastLoginAt;
 
+    // Reset password fields
+    @Column(name = "reset_otp")
+    private String resetOtp;
+
+    @Column(name = "reset_otp_expires_at")
+    private LocalDateTime resetOtpExpiresAt;
+
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
     }

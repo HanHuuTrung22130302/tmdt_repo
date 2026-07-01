@@ -542,7 +542,14 @@ export default function AdminPage() {
                             <div className="flex-1">
                               <div className="flex items-start justify-between mb-2">
                                 <div>
-                                  <h3 className="text-lg font-bold text-gray-900 mb-1">{listing.title}</h3>
+                                  <h3 className="text-lg font-bold text-gray-900 mb-1 flex items-center flex-wrap gap-2">
+                                    {listing.title}
+                                    {listing.isSuspiciousAi && (
+                                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-red-50 text-red-700 text-xs rounded-full font-semibold border border-red-200 animate-pulse">
+                                        <AlertTriangle className="w-3.5 h-3.5 text-red-600" /> AI Cảnh báo ({(listing.aiSuspicionScore ? listing.aiSuspicionScore * 100 : 0).toFixed(0)}%)
+                                      </span>
+                                    )}
+                                  </h3>
                                   <div className="flex items-center gap-2 mb-3">
                                     {conditionInfo && <span className={`px-3 py-1 ${conditionInfo.color} text-xs rounded-full font-medium`}>{conditionInfo.label}</span>}
                                     <span className="text-sm text-gray-500">{listing.brandName} • {listing.model}</span>
@@ -791,6 +798,33 @@ export default function AdminPage() {
                 <div>
                   <h3 className="text-3xl font-bold text-gray-900 mb-3">{selectedListing.title}</h3>
                   <div className="text-4xl font-bold text-red-600 mb-8">{selectedListing.price.toLocaleString('vi-VN')} ₫</div>
+
+                  {/* AI Analysis Report Panel */}
+                  {selectedListing.isSuspiciousAi && (
+                    <div className="bg-red-50 border border-red-200 rounded-2xl p-5 mb-8">
+                      <div className="flex items-center gap-2 text-red-800 font-bold text-lg mb-3">
+                        <AlertTriangle className="w-5 h-5 text-red-600 animate-bounce" />
+                        AI Đánh Giá Độ Nghi Vấn ({(selectedListing.aiSuspicionScore ? selectedListing.aiSuspicionScore * 100 : 0).toFixed(0)}%)
+                      </div>
+                      
+                      {/* Progress bar */}
+                      <div className="w-full bg-red-100 rounded-full h-3 mb-4 overflow-hidden">
+                        <div 
+                          className="bg-red-600 h-full rounded-full transition-all duration-500" 
+                          style={{ width: `${(selectedListing.aiSuspicionScore || 0) * 100}%` }}
+                        ></div>
+                      </div>
+
+                      <div className="text-sm text-red-700">
+                        <div className="font-semibold mb-2">Các yếu tố phát hiện đáng ngờ:</div>
+                        <ul className="list-disc pl-5 space-y-1.5">
+                          {selectedListing.aiAnalysisReasons?.split(', ').map((reason, index) => (
+                            <li key={index} className="leading-relaxed">{reason}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="bg-gray-50 rounded-2xl p-6 mb-8 border border-gray-100">
                     <div className="grid grid-cols-2 gap-y-4 text-sm">

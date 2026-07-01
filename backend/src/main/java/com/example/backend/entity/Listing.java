@@ -82,6 +82,16 @@ public class Listing {
     @Column(name = "expires_at")
     private LocalDateTime expiresAt;
 
+    // AI Spam/Scam verification fields
+    @Column(name = "is_suspicious_ai")
+    private Boolean isSuspiciousAi = false;
+
+    @Column(name = "ai_suspicion_score")
+    private Double aiSuspicionScore = 0.0;
+
+    @Column(name = "ai_analysis_reasons", columnDefinition = "TEXT")
+    private String aiAnalysisReasons;
+
     @OneToOne(mappedBy = "listing", cascade = CascadeType.ALL, orphanRemoval = true)
     private ListingSpec spec;
 

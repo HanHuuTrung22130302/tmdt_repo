@@ -1,13 +1,124 @@
 import os
 import json
 import re
+import io
+import requests
+from PIL import Image
+import numpy as np
+try:
+    import onnxruntime as ort
+except ImportError:
+    ort = None
+
 from flask import Flask, request, jsonify
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
-# pip install flask
-# pip install scikit-learn
-# pip install pandas
-# pip install numpy
+
+# Tự động tải mô hình MobileNetV2 ONNX nếu chưa có
+MODEL_FILENAME = os.path.join(os.path.dirname(__file__), "mobilenetv2-7.onnx")
+MODEL_URL = "https://github.com/onnx/models/raw/main/validated/vision/classification/mobilenet/model/mobilenetv2-7.onnx"
+
+def download_model():
+    if os.path.exists(MODEL_FILENAME):
+        return
+    print(f"Model {MODEL_FILENAME} not found. Downloading from {MODEL_URL}...")
+    try:
+        r = requests.get(MODEL_URL, stream=True, timeout=30)
+        r.raise_for_status()
+        with open(MODEL_FILENAME, "wb") as f:
+            for chunk in r.iter_content(chunk_size=8192):
+                f.write(chunk)
+        print("Model downloaded successfully!")
+    except Exception as e:
+        print(f"Failed to download model: {e}")
+
+try:
+    download_model()
+except Exception as e:
+    print(f"Error during model init: {e}")
+
+# Nhãn ImageNet liên quan đến máy tính/phụ kiện
+COMPUTER_CLASSES = {
+    620,  # laptop, laptop computer
+    681,  # notebook, notebook computer
+    527,  # desktop computer
+    508,  # computer keyboard, keypad
+    656,  # monitor
+    782,  # screen, CRT screen
+    785,  # mouse, computer mouse
+}
+
+def is_image_laptop(image_url):
+    """
+    Tải ảnh từ URL, tiền xử lý và chạy qua mô hình MobileNetV2 để phân loại.
+    Trả về (is_laptop, confidence, class_name)
+    """
+    if not os.path.exists(MODEL_FILENAME) or ort is None:
+        return True, 1.0, "Không có mô hình ONNX hoặc thư viện chưa cài"
+    try:
+        # 1. Tải ảnh từ URL
+        headers = {'User-Agent': 'Mozilla/5.0'}
+        response = requests.get(image_url, headers=headers, timeout=5)
+        response.raise_for_status()
+        img = Image.open(io.BytesIO(response.content)).convert("RGB")
+        
+        # 2. Tiền xử lý (Preprocess)
+        img = img.resize((224, 224), Image.Resampling.BILINEAR)
+        img_data = np.array(img).astype(np.float32)
+        
+        # HWC sang CHW
+        img_data = img_data.transpose(2, 0, 1)
+        
+        # Chuẩn hóa ImageNet
+        mean = np.array([0.485, 0.456, 0.406]).reshape(3, 1, 1)
+        std = np.array([0.229, 0.224, 0.225]).reshape(3, 1, 1)
+        img_data = (img_data / 255.0 - mean) / std
+        img_data = np.expand_dims(img_data, axis=0).astype(np.float32)
+        
+        # 3. Chạy ONNX Session
+        session = ort.InferenceSession(MODEL_FILENAME)
+        input_name = session.get_inputs()[0].name
+        output_name = session.get_outputs()[0].name
+        outputs = session.run([output_name], {input_name: img_data})
+        
+        logits = outputs[0][0]
+        # Softmax
+        exp_logits = np.exp(logits - np.max(logits))
+        probs = exp_logits / np.sum(exp_logits)
+        
+        # Top-5 predictions
+        top5_indices = np.argsort(probs)[-5:][::-1]
+        
+        matched_class = None
+        for idx in top5_indices:
+            if idx in COMPUTER_CLASSES:
+                matched_class = idx
+                break
+                
+        top1_idx = top5_indices[0]
+        top1_prob = probs[top1_idx]
+        
+        # Tên nhãn tiếng Việt cho các lớp máy tính
+        class_names = {
+            620: "Laptop",
+            681: "Notebook",
+            527: "Máy tính để bàn",
+            508: "Bàn phím máy tính",
+            656: "Màn hình máy tính",
+            782: "Màn hình",
+            785: "Chuột máy tính"
+        }
+        pred_label = class_names.get(top1_idx, f"Vật thể khác (Lớp ImageNet: {top1_idx})")
+        
+        if matched_class is not None:
+            return True, float(probs[matched_class]), class_names.get(matched_class)
+        else:
+            return False, float(top1_prob), pred_label
+            
+    except Exception as e:
+        print(f"Error classifying image {image_url}: {e}")
+        return True, 1.0, f"Lỗi: {str(e)}"
+
 
 sessions_context = {}
 
@@ -369,6 +480,130 @@ def suggest_price():
         "confidence": confidence,
         "confidence_vn": confidence_vn,
         "reasoning": reasoning
+    })
+
+
+@app.route("/api/verify-listing", methods=["POST"])
+def verify_listing():
+    """
+    Kiểm duyệt tự động tin đăng:
+    - Giá rẻ bất thường so với giá trung vị thị trường
+    - Chứa từ khóa nghi vấn cọc tiền (lừa đảo cọc)
+    - Chứa thông tin giao dịch ngoài hệ thống/chuyển tiền trực tiếp
+    - Mô tả quá ngắn, thiếu thông tin
+    - Tiêu đề viết hoa toàn bộ (Spam/Clickbait)
+    - Kiểm tra hình ảnh xem có chứa laptop không (ONNX MobileNetV2)
+    """
+    req = request.json
+    if not req:
+        return jsonify({"error": "Request body rỗng"}), 400
+
+    title = req.get("title", "").strip()
+    description = req.get("description", "").strip()
+    price = float(req.get("price", 0))
+    brand = req.get("brand", "").strip()
+    category = req.get("category", "").strip()
+    comparable_prices = req.get("comparable_prices", [])
+    image_urls = req.get("image_urls", [])
+
+    suspicion_score = 0.0
+    reasons = []
+
+    # 1. Kiểm tra giá rẻ bất thường so với thị trường
+    if comparable_prices and price > 0:
+        # Lọc các giá hợp lệ (> 0)
+        valid_prices = [float(p) for p in comparable_prices if p and float(p) > 0]
+        if valid_prices:
+            # Tính trung vị (median)
+            valid_prices.sort()
+            n = len(valid_prices)
+            if n % 2 == 1:
+                median_price = valid_prices[n // 2]
+            else:
+                median_price = (valid_prices[n // 2 - 1] + valid_prices[n // 2]) / 2.0
+
+            if median_price > 0:
+                price_ratio = price / median_price
+                if price_ratio < 0.4:
+                    suspicion_score += 0.45
+                    reasons.append(f"Giá bán quá rẻ bất thường (chỉ bằng {price_ratio:.0%} so với giá trung vị thị trường {median_price:,.0f} ₫)")
+                elif price_ratio < 0.6:
+                    suspicion_score += 0.25
+                    reasons.append(f"Giá bán thấp hơn đáng kể so với mặt bằng chung (bằng {price_ratio:.0%} so với giá trung vị thị trường {median_price:,.0f} ₫)")
+
+    # 2. Kiểm tra từ khóa cọc tiền (Lừa đảo cọc trước)
+    desc_lower = description.lower()
+    title_lower = title.lower()
+    
+    # Từ khóa lừa đảo cọc
+    deposit_keywords = [
+        "cọc trước", "đặt cọc", "chuyển khoản cọc", "chuyển cọc", 
+        "giữ máy", "cọc tiền", "cọc phí", "phí ship trước"
+    ]
+    has_deposit_scam = False
+    for kw in deposit_keywords:
+        if kw in desc_lower or kw in title_lower:
+            has_deposit_scam = True
+            break
+            
+    if has_deposit_scam:
+        suspicion_score += 0.4
+        reasons.append("Nội dung chứa từ khóa yêu cầu đặt cọc trước (Rủi ro lừa đảo cao)")
+
+    # 3. Kiểm tra giao dịch ngoài hệ thống / Zalo lách luật
+    offplatform_keywords = [
+        "giao dịch ngoài", "không qua trung gian", "không giao dịch qua app", 
+        "gọi zalo", "nhắn zalo số", "lh zalo", "liên hệ qua số"
+    ]
+    has_offplatform = False
+    for kw in offplatform_keywords:
+        if kw in desc_lower or kw in title_lower:
+            has_offplatform = True
+            break
+            
+    if has_offplatform:
+        suspicion_score += 0.3
+        reasons.append("Có dấu hiệu giao dịch ngoài hệ thống hoặc liên hệ ngoài qua Zalo")
+
+    # 4. Kiểm tra mô tả quá ngắn hoặc hời hợt
+    if len(description) < 15:
+        suspicion_score += 0.15
+        reasons.append("Mô tả sản phẩm quá ngắn hoặc thiếu thông tin chi tiết")
+
+    # 5. Tiêu đề Spam/ALL CAPS
+    only_letters = re.sub(r'[^a-zA-Zà-ỹÀ-Ỹ]', '', title)
+    if len(only_letters) > 8 and only_letters.isupper():
+        suspicion_score += 0.1
+        reasons.append("Tiêu đề viết hoa toàn bộ (Dấu hiệu tin rác/clickbait)")
+
+    # 6. Kiểm tra hình ảnh bằng ONNX MobileNetV2
+    if image_urls and ort is not None:
+        invalid_images_count = 0
+        non_laptop_labels = []
+        
+        # Chỉ check tối đa 3 hình đầu để tiết kiệm thời gian
+        for url in image_urls[:3]:
+            is_laptop, confidence, pred_label = is_image_laptop(url)
+            if not is_laptop:
+                invalid_images_count += 1
+                non_laptop_labels.append(pred_label)
+                
+        if invalid_images_count > 0:
+            # Nếu toàn bộ hình ảnh ko phải laptop -> phạt 0.45 điểm, nếu chỉ 1 số hình -> phạt 0.25 điểm
+            penalty = 0.45 if invalid_images_count == len(image_urls[:3]) else 0.25
+            suspicion_score += penalty
+            reasons.append(f"Hình ảnh nghi ngờ không chứa laptop (Phát hiện: {', '.join(set(non_laptop_labels))})")
+
+    # Giới hạn điểm từ 0.0 đến 1.0
+    suspicion_score = min(1.0, max(0.0, suspicion_score))
+    
+    # Xác định tin đăng đáng ngờ (Nếu score >= 0.35)
+    is_suspicious = suspicion_score >= 0.35
+
+    return jsonify({
+        "is_suspicious": is_suspicious,
+        "suspicion_score": suspicion_score,
+        "reasons": reasons
     })
 
 
