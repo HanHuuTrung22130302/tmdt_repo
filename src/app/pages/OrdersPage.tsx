@@ -70,6 +70,30 @@ export default function OrdersPage() {
           color: 'bg-gray-100 text-gray-700'
         };
 
+      case 'PENDING_HUB_ASSIGNMENT':
+        return {
+          text: 'Chờ gán Hub kiểm duyệt',
+          color: 'bg-blue-100 text-blue-700 font-semibold'
+        };
+
+      case 'SHIPPING_TO_HUB':
+        return {
+          text: 'Người bán giao hàng tới Hub',
+          color: 'bg-indigo-100 text-indigo-700'
+        };
+
+      case 'RECEIVED_AT_HUB':
+        return {
+          text: 'Đang kiểm duyệt tại Hub',
+          color: 'bg-purple-100 text-purple-700 font-semibold'
+        };
+
+      case 'REJECTED_AT_HUB':
+        return {
+          text: 'Từ chối (Trả lại người bán)',
+          color: 'bg-rose-100 text-rose-700'
+        };
+
       case 'PAID_HOLDING':
         return {
           text: 'Hệ thống đang giữ tiền',
@@ -78,8 +102,8 @@ export default function OrdersPage() {
 
       case 'SHIPPING':
         return {
-          text: 'Đang giao hàng',
-          color: 'bg-blue-100 text-blue-700'
+          text: 'Đang ship tới người mua',
+          color: 'bg-orange-100 text-orange-700'
         };
 
       case 'COMPLETED':
@@ -93,6 +117,7 @@ export default function OrdersPage() {
           text: 'Đã hủy',
           color: 'bg-red-100 text-red-700'
         };
+
 
       default:
         return {

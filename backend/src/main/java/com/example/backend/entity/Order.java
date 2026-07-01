@@ -74,7 +74,30 @@ public class Order {
 
     private BigDecimal shippingFee;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "hub_code")
+    private com.example.backend.enums.AppHub hubCode;
+
+    @Column(name = "shipping_code_to_hub", length = 50)
+    private String shippingCodeToHub;
+
+    @Column(name = "shipping_code_to_buyer", length = 50)
+    private String shippingCodeToBuyer;
+
+    @Column(name = "shipping_fee_to_hub", precision = 15, scale = 2)
+    private BigDecimal shippingFeeToHub;
+
+    @Column(name = "shipping_fee_to_buyer", precision = 15, scale = 2)
+    private BigDecimal shippingFeeToBuyer;
+
+    @Column(name = "verification_report", columnDefinition = "TEXT")
+    private String verificationReport;
+
+    @Column(name = "verified_at")
+    private LocalDateTime verifiedAt;
+
     @ManyToOne
+
     @JoinColumn(name = "voucher_id")
     private Voucher voucher;
 

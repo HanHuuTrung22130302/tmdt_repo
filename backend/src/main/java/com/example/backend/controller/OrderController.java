@@ -113,10 +113,11 @@ public class OrderController {
                 .shippingFee(shippingFee)
                 .voucher(appliedVoucher)
                 .discountAmount(discountAmount)
-                .status(OrderStatus.PENDING_PAYMENT)
+                .status("COD".equalsIgnoreCase(body.get("paymentMethod")) ? OrderStatus.PENDING_HUB_ASSIGNMENT : OrderStatus.PENDING_PAYMENT)
                 .createdAt(LocalDateTime.now())
                 .updatedAt(LocalDateTime.now())
                 .build();
+
 
         orderRepository.save(order);
 
@@ -142,26 +143,22 @@ public class OrderController {
         return order;
     }
     @GetMapping("/buyer/{buyerId}")
-public List<Order> getBuyerOrders(
+    public List<Order> getBuyerOrders(@PathVariable Long buyerId) {
+        List<Order> list = orderRepository.findByBuyerId(buyerId);
+        for (Order o : list) {
+            syncSingleGhn(o);
+        }
+        return list;
+    }
 
-        @PathVariable Long buyerId
-
-) {
-
-    return orderRepository
-            .findByBuyerId(buyerId);
-}
-
-@GetMapping("/seller/{sellerId}")
-public List<Order> getSellerOrders(
-
-        @PathVariable Long sellerId
-
-) {
-
-    return orderRepository
-            .findBySellerId(sellerId);
-}
+    @GetMapping("/seller/{sellerId}")
+    public List<Order> getSellerOrders(@PathVariable Long sellerId) {
+        List<Order> list = orderRepository.findBySellerId(sellerId);
+        for (Order o : list) {
+            syncSingleGhn(o);
+        }
+        return list;
+    }
 @PostMapping("/shipping/{orderId}")
 public Order shipping(
 
@@ -285,4 +282,341 @@ public String confirmReceived(
 
         return "Đơn hàng đã được hủy thành công";
     }
+
+    @GetMapping("/admin/all")
+    public List<Order> getAllOrdersForAdmin() {
+        List<Order> list = orderRepository.findAll();
+        for (Order o : list) {
+            syncSingleGhn(o);
+        }
+        return list;
+    }
+
+    @GetMapping("/{orderId}/suggest-hub")
+    public Map<String, String> suggestHub(@PathVariable Long orderId) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng"));
+        
+        String loc = "";
+        if (order.getListing() != null && order.getListing().getLocation() != null) {
+            loc = order.getListing().getLocation().toLowerCase();
+        }
+        
+        String suggestedHub = "NAM"; // default
+        
+        // Northern keywords
+        if (loc.contains("hà nội") || loc.contains("ha noi") || loc.contains("hải phòng") || loc.contains("hai phong")
+                || loc.contains("quảng ninh") || loc.contains("quang ninh") || loc.contains("bắc ninh") || loc.contains("bac ninh")
+                || loc.contains("thái nguyên") || loc.contains("thai nguyen") || loc.contains("hải dương") || loc.contains("hai duong")
+                || loc.contains("nam định") || loc.contains("nam dinh") || loc.contains("ninh bình") || loc.contains("ninh binh")
+                || loc.contains("thanh hóa") || loc.contains("thanh hoa")) {
+            suggestedHub = "BAC";
+        }
+        // Central keywords
+        else if (loc.contains("đà nẵng") || loc.contains("da nang") || loc.contains("huế") || loc.contains("hue")
+                || loc.contains("quảng nam") || loc.contains("quang nam") || loc.contains("quảng ngãi") || loc.contains("quang ngai")
+                || loc.contains("bình định") || loc.contains("binh dinh") || loc.contains("phú yên") || loc.contains("phu yen")
+                || loc.contains("khánh hòa") || loc.contains("khanh hoa") || loc.contains("nha trang")
+                || loc.contains("gia lai") || loc.contains("đắk lắk") || loc.contains("daklak") || loc.contains("lâm đồng") || loc.contains("đà lạt")) {
+            suggestedHub = "TRUNG";
+        }
+        
+        return Map.of("suggestedHub", suggestedHub);
+    }
+
+    @PostMapping("/{orderId}/assign-hub")
+    public Order assignHub(@PathVariable Long orderId, @RequestBody Map<String, String> body) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng"));
+        
+        String hubCodeStr = body.get("hubCode");
+        com.example.backend.enums.AppHub hub = com.example.backend.enums.AppHub.valueOf(hubCodeStr.toUpperCase());
+        order.setHubCode(hub);
+        
+        // Calculate Leg 1 Fee (Seller -> Hub)
+        try {
+            int[] sellerLoc = ghnService.resolveSellerLocation(order.getListing().getId());
+            String feeJson = ghnService.calculateFeeRaw(sellerLoc[0], String.valueOf(sellerLoc[1]), hub.getDistrictId(), hub.getWardCode());
+            com.fasterxml.jackson.databind.JsonNode root = new com.fasterxml.jackson.databind.ObjectMapper().readTree(feeJson);
+            if (root.has("data") && root.get("data").has("total")) {
+                order.setShippingFeeToHub(BigDecimal.valueOf(root.get("data").get("total").asDouble()));
+            }
+        } catch (Exception e) {
+            order.setShippingFeeToHub(BigDecimal.valueOf(25000)); // fallback
+        }
+
+        // Calculate Leg 2 Fee (Hub -> Buyer)
+        try {
+            String feeJson2 = ghnService.calculateFeeRaw(hub.getDistrictId(), hub.getWardCode(), order.getToDistrictId(), order.getToWardCode());
+            com.fasterxml.jackson.databind.JsonNode root2 = new com.fasterxml.jackson.databind.ObjectMapper().readTree(feeJson2);
+            if (root2.has("data") && root2.get("data").has("total")) {
+                order.setShippingFeeToBuyer(BigDecimal.valueOf(root2.get("data").get("total").asDouble()));
+            }
+        } catch (Exception e) {
+            order.setShippingFeeToBuyer(BigDecimal.valueOf(35000)); // fallback
+        }
+
+        // Call GHN API to create Leg 1 shipping order (Seller -> Hub)
+        try {
+            String res = ghnService.createShippingOrderToHub(order, hub);
+            com.fasterxml.jackson.databind.JsonNode root = new com.fasterxml.jackson.databind.ObjectMapper().readTree(res);
+            if (root.has("data") && root.get("data").has("order_code")) {
+                order.setShippingCodeToHub(root.get("data").get("order_code").asText());
+            } else {
+                order.setShippingCodeToHub("GHNHUBMOCK" + orderId);
+            }
+        } catch (Exception e) {
+            order.setShippingCodeToHub("GHNHUBMOCK" + orderId);
+        }
+
+        order.setStatus(OrderStatus.SHIPPING_TO_HUB);
+        order.setUpdatedAt(LocalDateTime.now());
+        return orderRepository.save(order);
+    }
+
+    @PostMapping("/{orderId}/receive-hub")
+    public Order receiveHub(@PathVariable Long orderId) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng"));
+        order.setStatus(OrderStatus.RECEIVED_AT_HUB);
+        order.setUpdatedAt(LocalDateTime.now());
+        return orderRepository.save(order);
+    }
+
+    @PostMapping("/{orderId}/verify")
+    public Order verifyLaptop(@PathVariable Long orderId, @RequestBody Map<String, String> body) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng"));
+        
+        order.setVerificationReport(body.get("verificationReport"));
+        order.setVerifiedAt(LocalDateTime.now());
+        
+        com.example.backend.enums.AppHub hub = order.getHubCode();
+        if (hub == null) {
+            hub = com.example.backend.enums.AppHub.NAM; // fallback
+            order.setHubCode(hub);
+        }
+
+        // Call GHN API to create Leg 2 shipping order (Hub -> Buyer)
+        try {
+            String res = ghnService.createShippingOrderToBuyer(order, hub);
+            com.fasterxml.jackson.databind.JsonNode root = new com.fasterxml.jackson.databind.ObjectMapper().readTree(res);
+            if (root.has("data") && root.get("data").has("order_code")) {
+                order.setShippingCodeToBuyer(root.get("data").get("order_code").asText());
+            } else {
+                order.setShippingCodeToBuyer("GHNBUYMOCK" + orderId);
+            }
+        } catch (Exception e) {
+            order.setShippingCodeToBuyer("GHNBUYMOCK" + orderId);
+        }
+
+        order.setStatus(OrderStatus.SHIPPING);
+        order.setUpdatedAt(LocalDateTime.now());
+        return orderRepository.save(order);
+    }
+
+    @PostMapping("/{orderId}/reject")
+    public Order rejectLaptop(@PathVariable Long orderId, @RequestBody Map<String, String> body) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng"));
+        
+        order.setVerificationReport(body.get("verificationReport"));
+        order.setVerifiedAt(LocalDateTime.now());
+        order.setStatus(OrderStatus.REJECTED_AT_HUB);
+        order.setUpdatedAt(LocalDateTime.now());
+        
+        Listing listing = order.getListing();
+        if (listing != null) {
+            listing.setStatus(ListingStatus.APPROVED);
+            listingRepository.save(listing);
+        }
+        
+        return orderRepository.save(order);
+    }
+
+    @PostMapping("/{orderId}/sync-ghn")
+    public Order syncGhnStatus(@PathVariable Long orderId) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng"));
+        
+        // 1. If shipping to Hub (Leg 1)
+        if (order.getStatus() == OrderStatus.SHIPPING_TO_HUB && order.getShippingCodeToHub() != null) {
+            try {
+                String detailJson = ghnService.getOrderDetails(order.getShippingCodeToHub());
+                com.fasterxml.jackson.databind.JsonNode root = new com.fasterxml.jackson.databind.ObjectMapper().readTree(detailJson);
+                if (root.has("data") && root.get("data").has("status")) {
+                    String ghnStatus = root.get("data").get("status").asText();
+                    if ("delivered".equalsIgnoreCase(ghnStatus)) {
+                        order.setStatus(OrderStatus.RECEIVED_AT_HUB);
+                        order.setUpdatedAt(LocalDateTime.now());
+                    } else if ("cancel".equalsIgnoreCase(ghnStatus) || "returned".equalsIgnoreCase(ghnStatus)) {
+                        order.setStatus(OrderStatus.CANCELLED);
+                        order.setUpdatedAt(LocalDateTime.now());
+                        Listing listing = order.getListing();
+                        if (listing != null) {
+                            listing.setStatus(ListingStatus.APPROVED);
+                            listingRepository.save(listing);
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                // ignore
+            }
+        }
+        
+        // 2. If shipping to Buyer (Leg 2 / SHIPPING)
+        if (order.getStatus() == OrderStatus.SHIPPING && order.getShippingCodeToBuyer() != null) {
+            try {
+                String detailJson = ghnService.getOrderDetails(order.getShippingCodeToBuyer());
+                com.fasterxml.jackson.databind.JsonNode root = new com.fasterxml.jackson.databind.ObjectMapper().readTree(detailJson);
+                if (root.has("data") && root.get("data").has("status")) {
+                    String ghnStatus = root.get("data").get("status").asText();
+                    if ("delivered".equalsIgnoreCase(ghnStatus)) {
+                        order.setStatus(OrderStatus.COMPLETED);
+                        order.setUpdatedAt(LocalDateTime.now());
+                        Listing listing = order.getListing();
+                        if (listing != null) {
+                            listing.setStatus(ListingStatus.SOLD);
+                            listingRepository.save(listing);
+                        }
+                    } else if ("cancel".equalsIgnoreCase(ghnStatus) || "returned".equalsIgnoreCase(ghnStatus)) {
+                        order.setStatus(OrderStatus.CANCELLED);
+                        order.setUpdatedAt(LocalDateTime.now());
+                        Listing listing = order.getListing();
+                        if (listing != null) {
+                            listing.setStatus(ListingStatus.APPROVED);
+                            listingRepository.save(listing);
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                // ignore
+            }
+        }
+        
+        return orderRepository.save(order);
+    }
+
+    @PostMapping("/ghn-webhook")
+    public void ghnWebhook(@RequestBody Map<String, Object> payload) {
+        try {
+            String orderCode = (String) payload.get("OrderCode");
+            String ghnStatus = (String) payload.get("Status");
+            if (orderCode == null || ghnStatus == null) return;
+            
+            Order order = orderRepository.findByShippingCodeToHub(orderCode).orElse(null);
+            if (order != null && order.getStatus() == OrderStatus.SHIPPING_TO_HUB) {
+                if ("delivered".equalsIgnoreCase(ghnStatus)) {
+                    order.setStatus(OrderStatus.RECEIVED_AT_HUB);
+                    order.setUpdatedAt(LocalDateTime.now());
+                    orderRepository.save(order);
+                } else if ("cancel".equalsIgnoreCase(ghnStatus) || "returned".equalsIgnoreCase(ghnStatus)) {
+                    order.setStatus(OrderStatus.CANCELLED);
+                    order.setUpdatedAt(LocalDateTime.now());
+                    orderRepository.save(order);
+                    Listing listing = order.getListing();
+                    if (listing != null) {
+                        listing.setStatus(ListingStatus.APPROVED);
+                        listingRepository.save(listing);
+                    }
+                }
+                return;
+            }
+            
+            order = orderRepository.findByShippingCodeToBuyer(orderCode).orElse(null);
+            if (order != null && order.getStatus() == OrderStatus.SHIPPING) {
+                if ("delivered".equalsIgnoreCase(ghnStatus)) {
+                    order.setStatus(OrderStatus.COMPLETED);
+                    order.setUpdatedAt(LocalDateTime.now());
+                    orderRepository.save(order);
+                    Listing listing = order.getListing();
+                    if (listing != null) {
+                        listing.setStatus(ListingStatus.SOLD);
+                        listingRepository.save(listing);
+                    }
+                } else if ("cancel".equalsIgnoreCase(ghnStatus) || "returned".equalsIgnoreCase(ghnStatus)) {
+                    order.setStatus(OrderStatus.CANCELLED);
+                    order.setUpdatedAt(LocalDateTime.now());
+                    orderRepository.save(order);
+                    Listing listing = order.getListing();
+                    if (listing != null) {
+                        listing.setStatus(ListingStatus.APPROVED);
+                        listingRepository.save(listing);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            // ignore
+        }
+    }
+
+    private void syncSingleGhn(Order order) {
+        boolean updated = false;
+        
+        // 1. Leg 1: Seller -> Hub
+        if (order.getStatus() == OrderStatus.SHIPPING_TO_HUB && order.getShippingCodeToHub() != null) {
+            try {
+                String detailJson = ghnService.getOrderDetails(order.getShippingCodeToHub());
+                com.fasterxml.jackson.databind.JsonNode root = new com.fasterxml.jackson.databind.ObjectMapper().readTree(detailJson);
+                if (root.has("data") && root.get("data").has("status")) {
+                    String ghnStatus = root.get("data").get("status").asText();
+                    if ("delivered".equalsIgnoreCase(ghnStatus)) {
+                        order.setStatus(OrderStatus.RECEIVED_AT_HUB);
+                        order.setUpdatedAt(LocalDateTime.now());
+                        updated = true;
+                    } else if ("cancel".equalsIgnoreCase(ghnStatus) || "returned".equalsIgnoreCase(ghnStatus)) {
+                        order.setStatus(OrderStatus.CANCELLED);
+                        order.setUpdatedAt(LocalDateTime.now());
+                        updated = true;
+                        Listing listing = order.getListing();
+                        if (listing != null) {
+                            listing.setStatus(ListingStatus.APPROVED);
+                            listingRepository.save(listing);
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                // ignore
+            }
+        }
+        
+        // 2. Leg 2: Hub -> Buyer
+        if (order.getStatus() == OrderStatus.SHIPPING && order.getShippingCodeToBuyer() != null) {
+            try {
+                String detailJson = ghnService.getOrderDetails(order.getShippingCodeToBuyer());
+                com.fasterxml.jackson.databind.JsonNode root = new com.fasterxml.jackson.databind.ObjectMapper().readTree(detailJson);
+                if (root.has("data") && root.get("data").has("status")) {
+                    String ghnStatus = root.get("data").get("status").asText();
+                    if ("delivered".equalsIgnoreCase(ghnStatus)) {
+                        order.setStatus(OrderStatus.COMPLETED);
+                        order.setUpdatedAt(LocalDateTime.now());
+                        updated = true;
+                        Listing listing = order.getListing();
+                        if (listing != null) {
+                            listing.setStatus(ListingStatus.SOLD);
+                            listingRepository.save(listing);
+                        }
+                    } else if ("cancel".equalsIgnoreCase(ghnStatus) || "returned".equalsIgnoreCase(ghnStatus)) {
+                        order.setStatus(OrderStatus.CANCELLED);
+                        order.setUpdatedAt(LocalDateTime.now());
+                        updated = true;
+                        Listing listing = order.getListing();
+                        if (listing != null) {
+                            listing.setStatus(ListingStatus.APPROVED);
+                            listingRepository.save(listing);
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                // ignore
+            }
+        }
+        
+        if (updated) {
+            orderRepository.save(order);
+        }
+    }
 }
+
+
+

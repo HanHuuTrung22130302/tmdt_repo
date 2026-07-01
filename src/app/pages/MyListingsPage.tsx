@@ -527,13 +527,19 @@ export default function MyListingsPage() {
                         selectedOrder.status === 'COMPLETED' ? 'bg-green-100 text-green-800' :
                         selectedOrder.status === 'CANCELLED' ? 'bg-red-100 text-red-800' :
                         selectedOrder.status === 'SHIPPING' ? 'bg-orange-100 text-orange-800' :
-                        selectedOrder.status === 'PAID_HOLDING' ? 'bg-blue-100 text-blue-800' :
+                        selectedOrder.status === 'PENDING_HUB_ASSIGNMENT' ? 'bg-blue-100 text-blue-800' :
+                        selectedOrder.status === 'SHIPPING_TO_HUB' ? 'bg-indigo-100 text-indigo-800' :
+                        selectedOrder.status === 'RECEIVED_AT_HUB' ? 'bg-purple-100 text-purple-800' :
+                        selectedOrder.status === 'REJECTED_AT_HUB' ? 'bg-rose-100 text-rose-800' :
                         'bg-yellow-100 text-yellow-800'
                       }`}>
                         {selectedOrder.status === 'PENDING_PAYMENT' ? 'Chờ thanh toán' :
-                         selectedOrder.status === 'PAID_HOLDING' ? 'Chờ giao hàng' :
-                         selectedOrder.status === 'SHIPPING' ? 'Đang vận chuyển' :
-                         selectedOrder.status === 'CANCELLED' ? 'Đã hủy (Bom hàng)' :
+                         selectedOrder.status === 'PENDING_HUB_ASSIGNMENT' ? 'Chờ gán Hub kiểm duyệt' :
+                         selectedOrder.status === 'SHIPPING_TO_HUB' ? 'Người bán giao hàng tới Hub' :
+                         selectedOrder.status === 'RECEIVED_AT_HUB' ? 'Đang kiểm duyệt tại Hub' :
+                         selectedOrder.status === 'SHIPPING' ? 'Đang giao tới Người mua' :
+                         selectedOrder.status === 'REJECTED_AT_HUB' ? 'Từ chối (Trả lại người bán)' :
+                         selectedOrder.status === 'CANCELLED' ? 'Đã hủy' :
                          selectedOrder.status === 'COMPLETED' ? 'Thành công' : selectedOrder.status}
                       </span>
                     </div>
@@ -552,13 +558,45 @@ export default function MyListingsPage() {
                     </div>
                   </div>
 
-                  {/* Thông tin vận chuyển */}
+                  {/* Kiểm duyệt Hub & Vận chuyển 2 Chặng */}
                   <div className="space-y-2">
-                    <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Thông tin vận chuyển</h4>
-                    <div className="bg-gray-50 p-4 rounded-xl space-y-2 border border-gray-100">
-                      <div className="text-sm"><span className="font-semibold text-gray-600">Đơn vị vận chuyển:</span> {selectedOrder.shippingCarrier || 'Chưa xác định'}</div>
-                      <div className="text-sm"><span className="font-semibold text-gray-600">Mã vận đơn:</span> <span className="font-mono bg-white px-2 py-0.5 border rounded text-blue-600 font-bold">{selectedOrder.shippingCode || 'Chưa tạo mã'}</span></div>
-                      <div className="text-sm"><span className="font-semibold text-gray-600">Phí vận chuyển:</span> {selectedOrder.shippingFee ? `${selectedOrder.shippingFee.toLocaleString('vi-VN')} ₫` : 'Miễn phí'}</div>
+                    <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Kiểm duyệt Hub & Vận chuyển</h4>
+                    <div className="bg-gray-50 p-4 rounded-xl space-y-3 border border-gray-100 text-sm">
+                      {selectedOrder.hubCode ? (
+                        <>
+                          <div className="border-b pb-2">
+                            <span className="font-semibold text-blue-600">Địa điểm Hub:</span>{' '}
+                            <span className="font-medium text-gray-900">
+                              {selectedOrder.hubCode === 'BAC' ? 'Miền Bắc - Đại học Bách Khoa Hà Nội (Số 1 Đại Cồ Việt, Hai Bà Trưng, HN)' :
+                               selectedOrder.hubCode === 'TRUNG' ? 'Miền Trung - Đại học Đà Nẵng (41 Lê Duẩn, Hải Châu, ĐN)' :
+                               'Miền Nam - Đại học Nông Lâm TP.HCM (Quốc lộ 1A, Linh Trung, Thủ Đức, HCM)'}
+                            </span>
+                          </div>
+                          
+                          <div className="space-y-1">
+                            <div className="font-semibold text-xs text-gray-400 uppercase">Chặng 1 (Người bán → Hub):</div>
+                            <div>Mã vận đơn Leg 1: <span className="font-mono font-bold text-indigo-600 bg-white px-2 py-0.5 border rounded">{selectedOrder.shippingCodeToHub || 'Đang tạo...'}</span></div>
+                            {selectedOrder.shippingFeeToHub && <div>Phí ship Leg 1: <span className="font-medium">{selectedOrder.shippingFeeToHub.toLocaleString('vi-VN')} ₫</span></div>}
+                          </div>
+
+                          {selectedOrder.shippingCodeToBuyer && (
+                            <div className="space-y-1 border-t pt-2">
+                              <div className="font-semibold text-xs text-gray-400 uppercase">Chặng 2 (Hub → Người nhận):</div>
+                              <div>Mã vận đơn Leg 2: <span className="font-mono font-bold text-orange-600 bg-white px-2 py-0.5 border rounded">{selectedOrder.shippingCodeToBuyer}</span></div>
+                              {selectedOrder.shippingFeeToBuyer && <div>Phí ship Leg 2: <span className="font-medium">{selectedOrder.shippingFeeToBuyer.toLocaleString('vi-VN')} ₫</span></div>}
+                            </div>
+                          )}
+
+                          {selectedOrder.verificationReport && (
+                            <div className="border-t pt-2 p-2 bg-white rounded border border-gray-200">
+                              <div className="font-semibold text-xs text-gray-500">Kết quả kiểm duyệt Laptop của Hub:</div>
+                              <div className="text-xs text-gray-700 italic mt-1">"{selectedOrder.verificationReport}"</div>
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <div className="text-gray-500 italic text-center py-2">Hệ thống đang chỉ định Hub kiểm duyệt gần nhất với người bán. Vui lòng chờ...</div>
+                      )}
                     </div>
                   </div>
 
@@ -567,7 +605,7 @@ export default function MyListingsPage() {
                     <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Thông tin thanh toán</h4>
                     <div className="bg-gray-50 p-4 rounded-xl space-y-2 border border-gray-100">
                       <div className="text-sm"><span className="font-semibold text-gray-600">Phương thức:</span> {selectedOrder.paymentMethod || 'COD'}</div>
-                      <div className="text-sm flex justify-between items-center"><span className="font-semibold text-gray-600">Tổng tiền thanh toán:</span> <span className="text-base font-bold text-red-600">{selectedOrder.amount ? `${selectedOrder.amount.toLocaleString('vi-VN')} ₫` : '0 ₫'}</span></div>
+                      <div className="text-sm flex justify-between items-center"><span className="font-semibold text-gray-600">Tổng thanh toán (đã cộng ship):</span> <span className="text-base font-bold text-red-600">{selectedOrder.amount ? `${selectedOrder.amount.toLocaleString('vi-VN')} ₫` : '0 ₫'}</span></div>
                     </div>
                   </div>
                 </>

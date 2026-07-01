@@ -303,4 +303,172 @@ public class GhnService {
             return "{\"code\":500,\"message\":\"" + e.getMessage() + "\"}";
         }
     }
+
+    public String calculateFeeRaw(int fromDistrictId, String fromWardCode, int toDistrictId, String toWardCode) {
+        if (!isConfigured()) {
+            int fee = (toDistrictId > 2000) ? 35000 : 25000;
+            return "{\"code\":200,\"message\":\"Success\",\"data\":{\"total\":" + fee + "}}";
+        }
+        try {
+            String jsonBody = "{" +
+                    "\"from_district_id\":" + fromDistrictId + "," +
+                    "\"from_ward_code\":\"" + fromWardCode + "\"," +
+                    "\"to_district_id\":" + toDistrictId + "," +
+                    "\"to_ward_code\":\"" + toWardCode + "\"," +
+                    "\"weight\":1500," +
+                    "\"length\":35," +
+                    "\"width\":25," +
+                    "\"height\":10," +
+                    "\"service_type_id\":2" +
+                    "}";
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl + "/v2/shipping-order/fee"))
+                    .header("Token", token)
+                    .header("ShopId", shopId)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            return response.body();
+        } catch (Exception e) {
+            return "{\"code\":500,\"message\":\"" + e.getMessage() + "\"}";
+        }
+    }
+
+    public String createShippingOrderToHub(Order order, com.example.backend.enums.AppHub hub) {
+        if (!isConfigured()) {
+            return "{\"code\":200,\"message\":\"Success\",\"data\":{\"order_code\":\"GHNHUB" + order.getId() + "99\"}}";
+        }
+        try {
+            int fromDistrictId = 1454;
+            String fromWardCode = "20101";
+            if (order.getListing() != null) {
+                int[] sellerLoc = resolveSellerLocation(order.getListing().getId());
+                fromDistrictId = sellerLoc[0];
+                fromWardCode = String.valueOf(sellerLoc[1]);
+            }
+
+            String toName = hub.getLocationName();
+            String toPhone = "0901234567"; // Placeholder hub admin phone
+            String toAddress = hub.getAddress();
+            int toDistrictId = hub.getDistrictId();
+            String toWardCode = hub.getWardCode();
+
+            String jsonBody = "{" +
+                    "\"payment_type_id\":2," +
+                    "\"note\":\"Giao hang ve Hub quan ly - Leg 1\"," +
+                    "\"required_note\":\"KHONGCHOXEMHANG\"," +
+                    "\"from_district_id\":" + fromDistrictId + "," +
+                    "\"from_ward_code\":\"" + fromWardCode + "\"," +
+                    "\"to_name\":\"" + toName.replace("\"", "\\\"") + "\"," +
+                    "\"to_phone\":\"" + toPhone + "\"," +
+                    "\"to_address\":\"" + toAddress.replace("\"", "\\\"") + "\"," +
+                    "\"to_district_id\":" + toDistrictId + "," +
+                    "\"to_ward_code\":\"" + toWardCode + "\"," +
+                    "\"cod_amount\":0," +
+                    "\"weight\":1500," +
+                    "\"length\":35," +
+                    "\"width\":25," +
+                    "\"height\":10," +
+                    "\"service_type_id\":2," +
+                    "\"items\":[" +
+                    "{" +
+                    "\"name\":\"" + order.getListing().getTitle().replace("\"", "\\\"") + "\"," +
+                    "\"code\":\"LAPTOP" + order.getListing().getId() + "\"," +
+                    "\"quantity\":1," +
+                    "\"price\":" + order.getListing().getPrice().intValue() +
+                    "}" +
+                    "]" +
+                    "}";
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl + "/v2/shipping-order/create"))
+                    .header("Token", token)
+                    .header("ShopId", shopId)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            return response.body();
+        } catch (Exception e) {
+            return "{\"code\":500,\"message\":\"" + e.getMessage() + "\"}";
+        }
+    }
+
+    public String createShippingOrderToBuyer(Order order, com.example.backend.enums.AppHub hub) {
+        if (!isConfigured()) {
+            return "{\"code\":200,\"message\":\"Success\",\"data\":{\"order_code\":\"GHNBUY" + order.getId() + "99\"}}";
+        }
+        try {
+            int fromDistrictId = hub.getDistrictId();
+            String fromWardCode = hub.getWardCode();
+
+            String toName = order.getReceiverName() != null ? order.getReceiverName() : "Receiver";
+            String toPhone = order.getReceiverPhone() != null ? order.getReceiverPhone() : "0987654321";
+            String toAddress = order.getShippingAddress() != null ? order.getShippingAddress() : "Address";
+            int toDistrictId = order.getToDistrictId() != null ? order.getToDistrictId() : 1444;
+            String toWardCode = order.getToWardCode() != null ? order.getToWardCode() : "20308";
+            int codAmount = order.getPaymentMethod().equals("COD") ? order.getAmount().intValue() : 0;
+
+            String jsonBody = "{" +
+                    "\"payment_type_id\":2," +
+                    "\"note\":\"Giao hang tu Hub den Nguoi mua - Leg 2\"," +
+                    "\"required_note\":\"KHONGCHOXEMHANG\"," +
+                    "\"from_district_id\":" + fromDistrictId + "," +
+                    "\"from_ward_code\":\"" + fromWardCode + "\"," +
+                    "\"to_name\":\"" + toName.replace("\"", "\\\"") + "\"," +
+                    "\"to_phone\":\"" + toPhone + "\"," +
+                    "\"to_address\":\"" + toAddress.replace("\"", "\\\"") + "\"," +
+                    "\"to_district_id\":" + toDistrictId + "," +
+                    "\"to_ward_code\":\"" + toWardCode + "\"," +
+                    "\"cod_amount\":" + codAmount + "," +
+                    "\"weight\":1500," +
+                    "\"length\":35," +
+                    "\"width\":25," +
+                    "\"height\":10," +
+                    "\"service_type_id\":2," +
+                    "\"items\":[" +
+                    "{" +
+                    "\"name\":\"" + order.getListing().getTitle().replace("\"", "\\\"") + "\"," +
+                    "\"code\":\"LAPTOP" + order.getListing().getId() + "\"," +
+                    "\"quantity\":1," +
+                    "\"price\":" + order.getListing().getPrice().intValue() +
+                    "}" +
+                    "]" +
+                    "}";
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl + "/v2/shipping-order/create"))
+                    .header("Token", token)
+                    .header("ShopId", shopId)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            return response.body();
+        } catch (Exception e) {
+            return "{\"code\":500,\"message\":\"" + e.getMessage() + "\"}";
+        }
+    }
+
+    public String getOrderDetails(String orderCode) {
+        if (!isConfigured() || orderCode == null || orderCode.startsWith("GHNMOCK")) {
+            return "{\"code\":200,\"message\":\"Success\",\"data\":{\"status\":\"delivered\"}}";
+        }
+        try {
+            String jsonBody = "{\"order_code\":\"" + orderCode + "\"}";
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl + "/v2/shipping-order/detail"))
+                    .header("Token", token)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            return response.body();
+        } catch (Exception e) {
+            return "{\"code\":500,\"message\":\"" + e.getMessage() + "\"}";
+        }
+    }
 }
+
+

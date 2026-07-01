@@ -392,8 +392,9 @@ public void paymentReturn(
     if ("00".equals(responseCode)) {
 
         order.setStatus(
-                OrderStatus.PAID_HOLDING
+                OrderStatus.PENDING_HUB_ASSIGNMENT
         );
+
 
         order.setUpdatedAt(
                 LocalDateTime.now()

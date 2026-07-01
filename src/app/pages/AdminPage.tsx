@@ -1,18 +1,20 @@
 import React, { useState, useEffect } from 'react';
-import { Check, X, Eye, Flag, Trash2, X as CloseIcon, LayoutDashboard, Users, FileText, AlertTriangle, Search, Ban, Unlock, LogOut, Ticket, Edit, List, DollarSign } from 'lucide-react';
+import { Check, X, Eye, Flag, Trash2, X as CloseIcon, LayoutDashboard, Users, FileText, AlertTriangle, Search, Ban, Unlock, LogOut, Ticket, Edit, List, DollarSign, ShoppingBag } from 'lucide-react';
 import { adminService, ReportResponse, Voucher } from '../../services/adminService';
-import { Listing, User } from '../../types';
+import { Listing, User, Order } from '../../types';
 import { CONDITIONS } from '../../utils/constants';
 import { useNavigate } from 'react-router-dom';
+import AdminOrdersTab from '../components/admin/AdminOrdersTab';
 
 export default function AdminPage() {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'all_listings' | 'pending' | 'reported' | 'vouchers' | 'wallet'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'all_listings' | 'pending' | 'reported' | 'vouchers' | 'wallet' | 'orders'>('dashboard');
   const [allListings, setAllListings] = useState<Listing[]>([]);
   const [pendingListings, setPendingListings] = useState<Listing[]>([]);
   const [pendingReports, setPendingReports] = useState<ReportResponse[]>([]);
   const [pendingWalletTxs, setPendingWalletTxs] = useState<any[]>([]);
   const [vouchers, setVouchers] = useState<Voucher[]>([]);
   const [users, setUsers] = useState<any[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
@@ -70,6 +72,9 @@ export default function AdminPage() {
       } else if (activeTab === 'wallet') {
         const data = await adminService.getPendingWalletTransactions();
         setPendingWalletTxs(data);
+      } else if (activeTab === 'orders') {
+        const data = await adminService.getOrders();
+        setOrders(data || []);
       }
     } catch (error) {
       console.error('Error fetching data:', error);
@@ -228,9 +233,9 @@ export default function AdminPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex">
+    <div className="h-screen bg-gray-50 flex overflow-hidden">
       {/* Sidebar - Sử dụng gradient Xanh - Tím từ trang Profile */}
-      <div className="w-64 bg-gradient-to-b from-blue-600 via-indigo-600 to-purple-700 text-white flex flex-col shadow-xl flex-shrink-0 min-h-screen sticky top-0">
+      <div className="w-64 bg-gradient-to-b from-blue-600 via-indigo-600 to-purple-700 text-white flex flex-col shadow-xl flex-shrink-0 h-full">
         <div className="p-6 border-b border-white/10">
           <h1 className="text-2xl font-bold tracking-wider">Admin<span className="font-light">Panel</span></h1>
           <p className="text-blue-200 text-xs mt-1">C2C Marketplace</p>
@@ -306,6 +311,16 @@ export default function AdminPage() {
             <Ticket className="w-5 h-5" />
             Mã giảm giá
           </button>
+
+          <button
+            onClick={() => setActiveTab('orders')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
+              activeTab === 'orders' ? 'bg-white/20 font-semibold shadow-inner' : 'hover:bg-white/10 text-blue-100'
+            }`}
+          >
+            <ShoppingBag className="w-5 h-5" />
+            Quản lý đơn hàng
+          </button>
         </nav>
 
         <div className="p-4 border-t border-white/10">
@@ -317,7 +332,7 @@ export default function AdminPage() {
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-h-screen overflow-hidden">
+      <div className="flex-1 flex flex-col h-full overflow-hidden">
         {/* Top Header */}
         <header className="bg-white border-b border-gray-200 h-16 flex items-center px-8 shadow-sm">
           <h2 className="text-xl font-semibold text-gray-800">
@@ -327,17 +342,18 @@ export default function AdminPage() {
             {activeTab === 'pending' && 'Kiểm duyệt tin đăng'}
             {activeTab === 'reported' && 'Xử lý khiếu nại'}
             {activeTab === 'vouchers' && 'Quản lý mã giảm giá'}
+            {activeTab === 'orders' && 'Quản lý giao dịch & Hub kiểm duyệt'}
           </h2>
         </header>
 
         {/* Content Body */}
-        <main className="flex-1 p-8 overflow-y-auto">
+        <main className={`flex-1 p-8 ${activeTab === 'orders' ? 'overflow-hidden flex flex-col' : 'overflow-y-auto'}`}>
           {loading ? (
             <div className="flex items-center justify-center h-full">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
             </div>
           ) : (
-            <div className="w-full max-w-7xl mx-auto space-y-6">
+            <div className={`w-full mx-auto ${activeTab === 'orders' ? 'max-w-none flex-1 flex flex-col min-h-0' : 'max-w-7xl space-y-6'}`}>
               
               {/* DASHBOARD VIEW */}
               {activeTab === 'dashboard' && stats && (
@@ -732,6 +748,11 @@ export default function AdminPage() {
                     </table>
                   </div>
                 </div>
+              )}
+
+              {/* ORDERS VERIFICATION FLOW VIEW */}
+              {activeTab === 'orders' && (
+                <AdminOrdersTab orders={orders} fetchData={fetchData} />
               )}
             </div>
           )}
