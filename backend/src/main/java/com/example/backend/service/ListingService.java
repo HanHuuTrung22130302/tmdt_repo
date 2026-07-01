@@ -112,7 +112,7 @@ public class ListingService {
             try {
                 // Sleep for 1 second to ensure the main transaction commits the listing first
                 Thread.sleep(1000);
-                listingRepository.findById(listingId).ifPresent(lst -> {
+                listingRepository.findByIdWithDetails(listingId).ifPresent(lst -> {
                     try {
                         String aiReview = ollamaService.generateReview(lst);
                         lst.setAiDescription(aiReview);

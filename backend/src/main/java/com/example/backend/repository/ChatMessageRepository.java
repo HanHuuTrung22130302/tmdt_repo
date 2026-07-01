@@ -9,4 +9,7 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
 
     List<ChatMessage> findByRoomIdOrderByCreatedAtAsc(Long roomId);
 
+    List<ChatMessage> findByRoomIdAndSenderIdNotAndIsRead(Long roomId, Long senderId, Boolean isRead);
+
+    long countByRoomIdAndSenderIdNotAndIsRead(Long roomId, Long senderId, Boolean isRead);
 }
