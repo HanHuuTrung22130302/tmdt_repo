@@ -104,6 +104,7 @@ export default function AdminOrdersTab({ orders, fetchData }: AdminOrdersTabProp
             <option value="SHIPPING_TO_HUB">Người bán ➔ Hub</option>
             <option value="RECEIVED_AT_HUB">Đang kiểm duyệt tại Hub</option>
             <option value="SHIPPING">Hub ➔ Người mua</option>
+            <option value="DELIVERED_TO_BUYER">Giao thành công (Chờ duyệt)</option>
             <option value="COMPLETED">Thành công</option>
             <option value="CANCELLED">Đã hủy</option>
             <option value="REJECTED_AT_HUB">Từ chối (Trả seller)</option>
@@ -157,6 +158,7 @@ export default function AdminOrdersTab({ orders, fetchData }: AdminOrdersTabProp
                     order.status === 'SHIPPING_TO_HUB' ? 'bg-indigo-100 text-indigo-700' :
                     order.status === 'RECEIVED_AT_HUB' ? 'bg-purple-100 text-purple-700 font-semibold' :
                     order.status === 'SHIPPING' ? 'bg-orange-100 text-orange-700' :
+                    order.status === 'DELIVERED_TO_BUYER' ? 'bg-teal-100 text-teal-800 font-bold' :
                     order.status === 'COMPLETED' ? 'bg-green-100 text-green-700' :
                     order.status === 'REJECTED_AT_HUB' ? 'bg-red-100 text-red-700' :
                     order.status === 'RETURNING_TO_HUB' ? 'bg-pink-100 text-pink-700' :
@@ -170,6 +172,7 @@ export default function AdminOrdersTab({ orders, fetchData }: AdminOrdersTabProp
                     {order.status === 'SHIPPING_TO_HUB' && 'Đang tới Hub'}
                     {order.status === 'RECEIVED_AT_HUB' && 'Chờ kiểm duyệt'}
                     {order.status === 'SHIPPING' && 'Đang giao khách'}
+                    {order.status === 'DELIVERED_TO_BUYER' && 'Giao thành công (Chờ duyệt)'}
                     {order.status === 'COMPLETED' && 'Hoàn thành'}
                     {order.status === 'REJECTED_AT_HUB' && 'Từ chối (Trả seller)'}
                     {order.status === 'CANCELLED' && 'Đã huỷ'}

@@ -108,6 +108,9 @@ public class Order {
     @Column(name = "returned_at")
     private LocalDateTime returnedAt;
 
+    @Column(name = "delivered_at_buyer_at")
+    private LocalDateTime deliveredAtBuyerAt;
+
     @ManyToOne
 
     @JoinColumn(name = "voucher_id")
