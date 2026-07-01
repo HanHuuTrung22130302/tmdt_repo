@@ -184,5 +184,57 @@ export const adminService = {
       method: 'DELETE'
     });
     if (!response.ok) throw new Error('Failed to delete voucher');
+  },
+
+  // --- ORDERS ESCROW MANAGEMENT ---
+  getOrders: async () => {
+    const response = await fetch(`http://localhost:8080/api/orders/admin/all`);
+    if (!response.ok) throw new Error('Failed to fetch orders');
+    return response.json();
+  },
+
+  suggestHub: async (orderId: number) => {
+    const response = await fetch(`http://localhost:8080/api/orders/${orderId}/suggest-hub`);
+    if (!response.ok) throw new Error('Failed to get suggested hub');
+    return response.json();
+  },
+
+  assignHub: async (orderId: number, hubCode: 'BAC' | 'TRUNG' | 'NAM') => {
+    const response = await fetch(`http://localhost:8080/api/orders/${orderId}/assign-hub`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hubCode })
+    });
+    if (!response.ok) throw new Error('Failed to assign hub');
+    return response.json();
+  },
+
+  receiveHub: async (orderId: number) => {
+    const response = await fetch(`http://localhost:8080/api/orders/${orderId}/receive-hub`, {
+      method: 'POST'
+    });
+    if (!response.ok) throw new Error('Failed to mark order as received at hub');
+    return response.json();
+  },
+
+  verifyLaptop: async (orderId: number, verificationReport: string) => {
+    const response = await fetch(`http://localhost:8080/api/orders/${orderId}/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ verificationReport })
+    });
+    if (!response.ok) throw new Error('Failed to verify laptop');
+    return response.json();
+  },
+
+  rejectLaptop: async (orderId: number, verificationReport: string) => {
+    const response = await fetch(`http://localhost:8080/api/orders/${orderId}/reject`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ verificationReport })
+    });
+    if (!response.ok) throw new Error('Failed to reject laptop');
+    return response.json();
   }
 };
+

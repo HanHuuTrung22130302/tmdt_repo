@@ -90,3 +90,33 @@ export interface FilterOptions {
   storage: string[];
   sortBy: 'newest' | 'price_low' | 'price_high' | 'popular';
 }
+
+export interface Order {
+  id: number;
+  buyer: User;
+  seller: User;
+  listing: Listing;
+  amount: number;
+  paymentMethod: string;
+  receiverName: string;
+  receiverPhone: string;
+  shippingAddress: string;
+  toDistrictId?: number;
+  toWardCode?: string;
+  note?: string;
+  shippingCarrier?: string;
+  shippingCode?: string;
+  shippingFee: number;
+  discountAmount?: number;
+  status: 'PENDING_PAYMENT' | 'PAID_HOLDING' | 'PENDING_HUB_ASSIGNMENT' | 'SHIPPING_TO_HUB' | 'RECEIVED_AT_HUB' | 'REJECTED_AT_HUB' | 'SHIPPING' | 'COMPLETED' | 'CANCELLED';
+  hubCode?: 'BAC' | 'TRUNG' | 'NAM';
+  shippingCodeToHub?: string;
+  shippingCodeToBuyer?: string;
+  shippingFeeToHub?: number;
+  shippingFeeToBuyer?: number;
+  verificationReport?: string;
+  verifiedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+

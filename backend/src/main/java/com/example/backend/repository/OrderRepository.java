@@ -11,4 +11,8 @@ public interface OrderRepository
     List<Order> findByBuyerId(Long buyerId);
 
     List<Order> findBySellerId(Long sellerId);
-}
+
+    java.util.Optional<Order> findByShippingCodeToHub(String shippingCodeToHub);
+
+    java.util.Optional<Order> findByShippingCodeToBuyer(String shippingCodeToBuyer);
+}
