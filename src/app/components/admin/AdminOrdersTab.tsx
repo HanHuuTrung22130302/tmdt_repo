@@ -2,19 +2,40 @@ import React, { useState } from 'react';
 import { Eye, X as CloseIcon } from 'lucide-react';
 import { adminService } from '../../../services/adminService';
 import { Order } from '../../../types';
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '../ui/pagination';
 
 interface AdminOrdersTabProps {
   orders: Order[];
+  ordersPage: number;
+  setOrdersPage: (page: number) => void;
+  totalPages: number;
+  totalElements: number;
+  orderStatusFilter: string;
+  setOrderStatusFilter: (status: string) => void;
   fetchData: () => void;
 }
 
-export default function AdminOrdersTab({ orders, fetchData }: AdminOrdersTabProps) {
+export default function AdminOrdersTab({
+  orders,
+  ordersPage,
+  setOrdersPage,
+  totalPages,
+  totalElements,
+  orderStatusFilter,
+  setOrderStatusFilter,
+  fetchData
+}: AdminOrdersTabProps) {
   // Order Escrow Detail & Filter & Pagination states
   const [selectedOrderForDetail, setSelectedOrderForDetail] = useState<Order | null>(null);
   const [showOrderDetailModal, setShowOrderDetailModal] = useState(false);
   const [orderDetailLoading, setOrderDetailLoading] = useState(false);
-  const [orderStatusFilter, setOrderStatusFilter] = useState<string>('ALL');
-  const [ordersPage, setOrdersPage] = useState(0);
 
   // Hub Assignment Modal State
   const [showHubModal, setShowHubModal] = useState(false);
@@ -72,13 +93,8 @@ export default function AdminOrdersTab({ orders, fetchData }: AdminOrdersTabProp
     }
   };
 
-  const filteredOrders = orders.filter(order => {
-    if (orderStatusFilter === 'ALL') return true;
-    return order.status === orderStatusFilter;
-  });
   const itemsPerPage = 20;
-  const totalPages = Math.ceil(filteredOrders.length / itemsPerPage);
-  const paginatedOrders = filteredOrders.slice(ordersPage * itemsPerPage, (ordersPage + 1) * itemsPerPage);
+  const paginatedOrders = orders;
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col flex-grow flex-1 min-h-0 w-full">
@@ -98,7 +114,7 @@ export default function AdminOrdersTab({ orders, fetchData }: AdminOrdersTabProp
             }}
             className="text-sm bg-white border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-700 shadow-sm font-medium"
           >
-            <option value="ALL">Tất cả đơn hàng ({orders.length})</option>
+            <option value="ALL">Tất cả đơn hàng ({totalElements})</option>
             <option value="PENDING_PAYMENT">Chờ thanh toán</option>
             <option value="PENDING_HUB_ASSIGNMENT">Chờ gán Hub</option>
             <option value="SHIPPING_TO_HUB">Người bán ➔ Hub</option>
@@ -302,7 +318,7 @@ export default function AdminOrdersTab({ orders, fetchData }: AdminOrdersTabProp
                 </td>
               </tr>
             ))}
-            {filteredOrders.length === 0 && (
+            {orders.length === 0 && (
               <tr>
                 <td colSpan={7} className="p-8 text-center text-gray-500">
                   Không có đơn hàng nào khớp với điều kiện lọc
@@ -314,30 +330,41 @@ export default function AdminOrdersTab({ orders, fetchData }: AdminOrdersTabProp
       </div>
 
       {/* Pagination Controls */}
-      {totalPages > 1 && (
-        <div className="p-4 border-t border-gray-100 bg-gray-50/50 flex justify-between items-center text-xs flex-shrink-0">
-          <span className="text-gray-500 font-medium">
-            Hiển thị {ordersPage * itemsPerPage + 1} - {Math.min((ordersPage + 1) * itemsPerPage, filteredOrders.length)} trong {filteredOrders.length} đơn hàng
-          </span>
-          <div className="flex gap-1.5 items-center">
-            <button
-              disabled={ordersPage === 0}
-              onClick={() => setOrdersPage(prev => Math.max(0, prev - 1))}
-              className="px-2.5 py-1.5 border border-gray-200 rounded-lg bg-white hover:bg-gray-50 disabled:opacity-50 text-gray-600 transition-colors font-semibold"
-            >
-              Trước
-            </button>
-            <span className="px-3 py-1.5 bg-blue-50 border border-blue-200 text-blue-600 font-bold rounded-lg text-center min-w-[70px]">
-              {ordersPage + 1} / {totalPages}
-            </span>
-            <button
-              disabled={ordersPage >= totalPages - 1}
-              onClick={() => setOrdersPage(prev => Math.min(totalPages - 1, prev + 1))}
-              className="px-2.5 py-1.5 border border-gray-200 rounded-lg bg-white hover:bg-gray-50 disabled:opacity-50 text-gray-600 transition-colors font-semibold"
-            >
-              Sau
-            </button>
-          </div>
+      {totalPages >= 1 && (
+        <div className="p-4 border-t border-gray-100 bg-gray-50/50 flex justify-center items-center text-xs flex-shrink-0">
+          <Pagination className="w-auto mx-0">
+            <PaginationPrevious
+              onClick={() => ordersPage > 0 && setOrdersPage(ordersPage - 1)}
+              className={`disabled:opacity-50 ${ordersPage === 0 ? 'pointer-events-none opacity-50' : ''}`}
+              aria-disabled={ordersPage === 0}
+            />
+            <PaginationContent>
+              {(() => {
+                const pages = [];
+                const delta = 2;
+                const left = Math.max(0, ordersPage - delta);
+                const right = Math.min(totalPages - 1, ordersPage + delta);
+                for (let i = left; i <= right; i++) {
+                  pages.push(i);
+                }
+                return pages.map(p => (
+                  <PaginationItem key={p}>
+                    <PaginationLink
+                      onClick={() => setOrdersPage(p)}
+                      isActive={p === ordersPage}
+                    >
+                      {p + 1}
+                    </PaginationLink>
+                  </PaginationItem>
+                ));
+              })()}
+            </PaginationContent>
+            <PaginationNext
+              onClick={() => ordersPage < totalPages - 1 && setOrdersPage(ordersPage + 1)}
+              className={`disabled:opacity-50 ${ordersPage === totalPages - 1 ? 'pointer-events-none opacity-50' : ''}`}
+              aria-disabled={ordersPage === totalPages - 1}
+            />
+          </Pagination>
         </div>
       )}
 

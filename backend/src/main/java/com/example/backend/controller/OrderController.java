@@ -12,6 +12,10 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import com.example.backend.service.PaymentService;
 
 @RestController
@@ -150,23 +154,47 @@ public class OrderController {
         return order;
     }
     @GetMapping("/buyer/{buyerId}")
-    public List<Order> getBuyerOrders(@PathVariable Long buyerId) {
-        List<Order> list = orderRepository.findByBuyerId(buyerId);
-        for (Order o : list) {
+    public Page<Order> getBuyerOrders(
+            @PathVariable Long buyerId,
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("id").descending());
+        Page<Order> pageResult;
+        if (status != null && !status.trim().isEmpty() && !"ALL".equalsIgnoreCase(status)) {
+            OrderStatus orderStatus = OrderStatus.valueOf(status.toUpperCase().trim());
+            pageResult = orderRepository.findByBuyerIdAndStatus(buyerId, orderStatus, pageable);
+        } else {
+            pageResult = orderRepository.findByBuyerId(buyerId, pageable);
+        }
+        for (Order o : pageResult.getContent()) {
             syncSingleGhn(o);
         }
-        checkAndCompleteTimeoutOrders(list);
-        return list;
+        checkAndCompleteTimeoutOrders(pageResult.getContent());
+        return pageResult;
     }
 
     @GetMapping("/seller/{sellerId}")
-    public List<Order> getSellerOrders(@PathVariable Long sellerId) {
-        List<Order> list = orderRepository.findBySellerId(sellerId);
-        for (Order o : list) {
+    public Page<Order> getSellerOrders(
+            @PathVariable Long sellerId,
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("id").descending());
+        Page<Order> pageResult;
+        if (status != null && !status.trim().isEmpty() && !"ALL".equalsIgnoreCase(status)) {
+            OrderStatus orderStatus = OrderStatus.valueOf(status.toUpperCase().trim());
+            pageResult = orderRepository.findBySellerIdAndStatus(sellerId, orderStatus, pageable);
+        } else {
+            pageResult = orderRepository.findBySellerId(sellerId, pageable);
+        }
+        for (Order o : pageResult.getContent()) {
             syncSingleGhn(o);
         }
-        checkAndCompleteTimeoutOrders(list);
-        return list;
+        checkAndCompleteTimeoutOrders(pageResult.getContent());
+        return pageResult;
     }
 @PostMapping("/shipping/{orderId}")
 public Order shipping(
@@ -299,13 +327,24 @@ public Order shipping(
     }
 
     @GetMapping("/admin/all")
-    public List<Order> getAllOrdersForAdmin() {
-        List<Order> list = orderRepository.findAll();
-        for (Order o : list) {
+    public Page<Order> getAllOrdersForAdmin(
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("id").descending());
+        Page<Order> pageResult;
+        if (status != null && !status.trim().isEmpty() && !"ALL".equalsIgnoreCase(status)) {
+            OrderStatus orderStatus = OrderStatus.valueOf(status.toUpperCase().trim());
+            pageResult = orderRepository.findByStatus(orderStatus, pageable);
+        } else {
+            pageResult = orderRepository.findAll(pageable);
+        }
+        for (Order o : pageResult.getContent()) {
             syncSingleGhn(o);
         }
-        checkAndCompleteTimeoutOrders(list);
-        return list;
+        checkAndCompleteTimeoutOrders(pageResult.getContent());
+        return pageResult;
     }
 
     @GetMapping("/{orderId}/suggest-hub")
