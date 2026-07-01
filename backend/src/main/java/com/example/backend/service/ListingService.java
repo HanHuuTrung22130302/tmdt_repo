@@ -35,6 +35,7 @@ public class ListingService {
     private final BrandRepository brandRepository;
     private final CloudinaryService cloudinaryService;
     private final NotificationRepository notificationRepository;
+    private final AiService aiService;
 
     @Transactional
     public ListingResponse createListing(ListingCreateRequest request) throws IOException {
@@ -103,6 +104,32 @@ public class ListingService {
         }
 
         Listing savedListing = listingRepository.save(listing);
+
+        // Chạy kiểm duyệt AI
+        try {
+            aiService.verifyListing(savedListing);
+            
+            // Tự động từ chối nếu điểm nghi vấn >= 90% (0.9)
+            if (Boolean.TRUE.equals(savedListing.getIsSuspiciousAi()) && savedListing.getAiSuspicionScore() >= 0.9) {
+                savedListing.setStatus(ListingStatus.REJECTED);
+                String autoRejectReason = "Hệ thống AI tự động từ chối (Nghi vấn vi phạm >= 90%): " + 
+                        (savedListing.getAiAnalysisReasons() != null ? savedListing.getAiAnalysisReasons() : "Phát hiện vi phạm nghiêm trọng.");
+                savedListing.setRejectionReason(autoRejectReason);
+                listingRepository.save(savedListing);
+                
+                // Gửi thông báo cho người bán
+                Notification notification = Notification.builder()
+                        .user(savedListing.getSeller())
+                        .message("Bài đăng không được duyệt do: " + autoRejectReason)
+                        .type("DANGER")
+                        .isRead(false)
+                        .createdAt(LocalDateTime.now())
+                        .build();
+                notificationRepository.save(notification);
+            }
+        } catch (Exception e) {
+            System.err.println("Failed to run AI fraud/spam detection: " + e.getMessage());
+        }
 
         return ListingResponse.fromEntity(savedListing);
     }

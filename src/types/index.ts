@@ -36,6 +36,9 @@ export interface Listing {
   boostExpiresAt?: Date;
   orderStatus?: string;
   activeOrderId?: number;
+  isSuspiciousAi?: boolean;
+  aiSuspicionScore?: number;
+  aiAnalysisReasons?: string;
   createdAt: Date;
   updatedAt: Date;
   seller?: User;
