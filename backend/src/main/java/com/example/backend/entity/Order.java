@@ -96,6 +96,18 @@ public class Order {
     @Column(name = "verified_at")
     private LocalDateTime verifiedAt;
 
+    @Column(name = "shipping_code_return_to_seller", length = 50)
+    private String shippingCodeReturnToSeller;
+
+    @Column(name = "shipping_fee_return_to_seller", precision = 15, scale = 2)
+    private BigDecimal shippingFeeReturnToSeller;
+
+    @Column(name = "return_verification_report", columnDefinition = "TEXT")
+    private String returnVerificationReport;
+
+    @Column(name = "returned_at")
+    private LocalDateTime returnedAt;
+
     @ManyToOne
 
     @JoinColumn(name = "voucher_id")

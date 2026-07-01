@@ -235,6 +235,24 @@ export const adminService = {
     });
     if (!response.ok) throw new Error('Failed to reject laptop');
     return response.json();
+  },
+
+  receiveReturnedHub: async (orderId: number) => {
+    const response = await fetch(`http://localhost:8080/api/orders/${orderId}/return-receive`, {
+      method: 'POST'
+    });
+    if (!response.ok) throw new Error('Failed to mark order as returned-received at hub');
+    return response.json();
+  },
+
+  verifyAndReturnSeller: async (orderId: number, returnVerificationReport: string) => {
+    const response = await fetch(`http://localhost:8080/api/orders/${orderId}/return-verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ returnVerificationReport })
+    });
+    if (!response.ok) throw new Error('Failed to verify returned laptop');
+    return response.json();
   }
 };
 

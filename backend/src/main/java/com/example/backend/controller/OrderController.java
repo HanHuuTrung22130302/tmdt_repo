@@ -51,6 +51,11 @@ public class OrderController {
                 listingRepository.findById(listingId)
                         .orElseThrow();
 
+        // Guard: prevent purchasing a listing that is already HIDDEN (in another order), SOLD, or not APPROVED
+        if (listing.getStatus() != ListingStatus.APPROVED) {
+            throw new RuntimeException("Tin đăng này hiện không khả dụng để mua (trạng thái: " + listing.getStatus() + ")");
+        }
+
         java.math.BigDecimal shippingFee = java.math.BigDecimal.ZERO;
         String shippingFeeStr = body.get("shippingFee");
         if (shippingFeeStr != null && !shippingFeeStr.trim().isEmpty()) {
@@ -270,17 +275,31 @@ public String confirmReceived(
     public String cancelOrder(@PathVariable Long orderId) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng"));
+        
+        // Only allow cancellation in early states (before shipping starts)
+        if (order.getStatus() != OrderStatus.PENDING_PAYMENT 
+                && order.getStatus() != OrderStatus.PENDING_HUB_ASSIGNMENT) {
+            throw new RuntimeException("Không thể hủy đơn hàng ở trạng thái hiện tại: " + order.getStatus());
+        }
+
         order.setStatus(OrderStatus.CANCELLED);
         order.setUpdatedAt(LocalDateTime.now());
         orderRepository.save(order);
 
-        Listing listing = order.getListing();
-        if (listing != null) {
-            listing.setStatus(ListingStatus.HIDDEN);
-            listingRepository.save(listing);
-        }
+        restoreListingAndVoucher(order);
 
         return "Đơn hàng đã được hủy thành công";
+    }
+
+    @PostMapping("/repay/{orderId}")
+    public Map<String, String> repayOrder(@PathVariable Long orderId) throws Exception {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng"));
+        if (order.getStatus() != OrderStatus.PENDING_PAYMENT) {
+            throw new RuntimeException("Đơn hàng đã được thanh toán hoặc hủy bỏ");
+        }
+        String paymentUrl = paymentService.createVNPayUrl(order);
+        return Map.of("paymentUrl", paymentUrl);
     }
 
     @GetMapping("/admin/all")
@@ -425,12 +444,61 @@ public String confirmReceived(
         order.setStatus(OrderStatus.REJECTED_AT_HUB);
         order.setUpdatedAt(LocalDateTime.now());
         
-        Listing listing = order.getListing();
-        if (listing != null) {
-            listing.setStatus(ListingStatus.APPROVED);
-            listingRepository.save(listing);
-        }
+        restoreListingAndVoucher(order);
         
+        return orderRepository.save(order);
+    }
+
+    @PostMapping("/{orderId}/return-receive")
+    public Order receiveReturnedAtHub(@PathVariable Long orderId) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng"));
+        order.setStatus(OrderStatus.RETURNED_TO_HUB);
+        order.setUpdatedAt(LocalDateTime.now());
+        return orderRepository.save(order);
+    }
+
+    @PostMapping("/{orderId}/return-verify")
+    public Order verifyAndReturnToSeller(@PathVariable Long orderId, @RequestBody Map<String, String> body) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng"));
+        
+        order.setReturnVerificationReport(body.get("returnVerificationReport"));
+        order.setReturnedAt(LocalDateTime.now());
+        
+        com.example.backend.enums.AppHub hub = order.getHubCode();
+        if (hub == null) {
+            hub = com.example.backend.enums.AppHub.NAM; // fallback
+            order.setHubCode(hub);
+        }
+
+        // Calculate Return shipping fee (Hub -> Seller)
+        try {
+            int[] sellerLoc = ghnService.resolveSellerLocation(order.getListing().getId());
+            String feeJson = ghnService.calculateFeeRaw(hub.getDistrictId(), hub.getWardCode(), sellerLoc[0], String.valueOf(sellerLoc[1]));
+            com.fasterxml.jackson.databind.JsonNode root = new com.fasterxml.jackson.databind.ObjectMapper().readTree(feeJson);
+            if (root.has("data") && root.get("data").has("total")) {
+                order.setShippingFeeReturnToSeller(BigDecimal.valueOf(root.get("data").get("total").asDouble()));
+            }
+        } catch (Exception e) {
+            order.setShippingFeeReturnToSeller(BigDecimal.valueOf(25000)); // fallback
+        }
+
+        // Call GHN API to create Return shipping order (Hub -> Seller)
+        try {
+            String res = ghnService.createReturnShippingOrderToSeller(order, hub);
+            com.fasterxml.jackson.databind.JsonNode root = new com.fasterxml.jackson.databind.ObjectMapper().readTree(res);
+            if (root.has("data") && root.get("data").has("order_code")) {
+                order.setShippingCodeReturnToSeller(root.get("data").get("order_code").asText());
+            } else {
+                order.setShippingCodeReturnToSeller("GHNRET" + orderId + "99");
+            }
+        } catch (Exception e) {
+            order.setShippingCodeReturnToSeller("GHNRET" + orderId + "99");
+        }
+
+        order.setStatus(OrderStatus.RETURNING_TO_SELLER);
+        order.setUpdatedAt(LocalDateTime.now());
         return orderRepository.save(order);
     }
 
@@ -452,11 +520,7 @@ public String confirmReceived(
                     } else if ("cancel".equalsIgnoreCase(ghnStatus) || "returned".equalsIgnoreCase(ghnStatus)) {
                         order.setStatus(OrderStatus.CANCELLED);
                         order.setUpdatedAt(LocalDateTime.now());
-                        Listing listing = order.getListing();
-                        if (listing != null) {
-                            listing.setStatus(ListingStatus.APPROVED);
-                            listingRepository.save(listing);
-                        }
+                        restoreListingAndVoucher(order);
                     }
                 }
             } catch (Exception e) {
@@ -480,7 +544,24 @@ public String confirmReceived(
                             listingRepository.save(listing);
                         }
                     } else if ("cancel".equalsIgnoreCase(ghnStatus) || "returned".equalsIgnoreCase(ghnStatus)) {
-                        order.setStatus(OrderStatus.CANCELLED);
+                        order.setStatus(OrderStatus.RETURNING_TO_HUB);
+                        order.setUpdatedAt(LocalDateTime.now());
+                    }
+                }
+            } catch (Exception e) {
+                // ignore
+            }
+        }
+
+        // 3. If returning to Seller (Leg 3)
+        if (order.getStatus() == OrderStatus.RETURNING_TO_SELLER && order.getShippingCodeReturnToSeller() != null) {
+            try {
+                String detailJson = ghnService.getOrderDetails(order.getShippingCodeReturnToSeller());
+                com.fasterxml.jackson.databind.JsonNode root = new com.fasterxml.jackson.databind.ObjectMapper().readTree(detailJson);
+                if (root.has("data") && root.get("data").has("status")) {
+                    String ghnStatus = root.get("data").get("status").asText();
+                    if ("delivered".equalsIgnoreCase(ghnStatus)) {
+                        order.setStatus(OrderStatus.RETURNED_TO_SELLER);
                         order.setUpdatedAt(LocalDateTime.now());
                         Listing listing = order.getListing();
                         if (listing != null) {
@@ -513,12 +594,8 @@ public String confirmReceived(
                 } else if ("cancel".equalsIgnoreCase(ghnStatus) || "returned".equalsIgnoreCase(ghnStatus)) {
                     order.setStatus(OrderStatus.CANCELLED);
                     order.setUpdatedAt(LocalDateTime.now());
+                    restoreListingAndVoucher(order);
                     orderRepository.save(order);
-                    Listing listing = order.getListing();
-                    if (listing != null) {
-                        listing.setStatus(ListingStatus.APPROVED);
-                        listingRepository.save(listing);
-                    }
                 }
                 return;
             }
@@ -535,14 +612,19 @@ public String confirmReceived(
                         listingRepository.save(listing);
                     }
                 } else if ("cancel".equalsIgnoreCase(ghnStatus) || "returned".equalsIgnoreCase(ghnStatus)) {
-                    order.setStatus(OrderStatus.CANCELLED);
+                    order.setStatus(OrderStatus.RETURNING_TO_HUB);
                     order.setUpdatedAt(LocalDateTime.now());
                     orderRepository.save(order);
-                    Listing listing = order.getListing();
-                    if (listing != null) {
-                        listing.setStatus(ListingStatus.APPROVED);
-                        listingRepository.save(listing);
-                    }
+                }
+            }
+
+            order = orderRepository.findByShippingCodeReturnToSeller(orderCode).orElse(null);
+            if (order != null && order.getStatus() == OrderStatus.RETURNING_TO_SELLER) {
+                if ("delivered".equalsIgnoreCase(ghnStatus)) {
+                    order.setStatus(OrderStatus.RETURNED_TO_SELLER);
+                    order.setUpdatedAt(LocalDateTime.now());
+                    restoreListingAndVoucher(order);
+                    orderRepository.save(order);
                 }
             }
         } catch (Exception e) {
@@ -568,11 +650,7 @@ public String confirmReceived(
                         order.setStatus(OrderStatus.CANCELLED);
                         order.setUpdatedAt(LocalDateTime.now());
                         updated = true;
-                        Listing listing = order.getListing();
-                        if (listing != null) {
-                            listing.setStatus(ListingStatus.APPROVED);
-                            listingRepository.save(listing);
-                        }
+                        restoreListingAndVoucher(order);
                     }
                 }
             } catch (Exception e) {
@@ -597,14 +675,28 @@ public String confirmReceived(
                             listingRepository.save(listing);
                         }
                     } else if ("cancel".equalsIgnoreCase(ghnStatus) || "returned".equalsIgnoreCase(ghnStatus)) {
-                        order.setStatus(OrderStatus.CANCELLED);
+                        order.setStatus(OrderStatus.RETURNING_TO_HUB);
                         order.setUpdatedAt(LocalDateTime.now());
                         updated = true;
-                        Listing listing = order.getListing();
-                        if (listing != null) {
-                            listing.setStatus(ListingStatus.APPROVED);
-                            listingRepository.save(listing);
-                        }
+                    }
+                }
+            } catch (Exception e) {
+                // ignore
+            }
+        }
+        
+        // 3. Leg 3: Return to Seller
+        if (order.getStatus() == OrderStatus.RETURNING_TO_SELLER && order.getShippingCodeReturnToSeller() != null) {
+            try {
+                String detailJson = ghnService.getOrderDetails(order.getShippingCodeReturnToSeller());
+                com.fasterxml.jackson.databind.JsonNode root = new com.fasterxml.jackson.databind.ObjectMapper().readTree(detailJson);
+                if (root.has("data") && root.get("data").has("status")) {
+                    String ghnStatus = root.get("data").get("status").asText();
+                    if ("delivered".equalsIgnoreCase(ghnStatus)) {
+                        order.setStatus(OrderStatus.RETURNED_TO_SELLER);
+                        order.setUpdatedAt(LocalDateTime.now());
+                        updated = true;
+                        restoreListingAndVoucher(order);
                     }
                 }
             } catch (Exception e) {
@@ -614,6 +706,26 @@ public String confirmReceived(
         
         if (updated) {
             orderRepository.save(order);
+        }
+    }
+
+    /**
+     * Centralized helper: restore listing status to APPROVED and decrement voucher usedCount
+     * when an order is cancelled, rejected, or returned to seller.
+     */
+    private void restoreListingAndVoucher(Order order) {
+        // Restore listing visibility
+        Listing listing = order.getListing();
+        if (listing != null && listing.getStatus() != ListingStatus.APPROVED) {
+            listing.setStatus(ListingStatus.APPROVED);
+            listingRepository.save(listing);
+        }
+
+        // Restore voucher usage count
+        Voucher voucher = order.getVoucher();
+        if (voucher != null && voucher.getUsedCount() != null && voucher.getUsedCount() > 0) {
+            voucher.setUsedCount(voucher.getUsedCount() - 1);
+            voucherRepository.save(voucher);
         }
     }
 }

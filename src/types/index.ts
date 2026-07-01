@@ -108,7 +108,7 @@ export interface Order {
   shippingCode?: string;
   shippingFee: number;
   discountAmount?: number;
-  status: 'PENDING_PAYMENT' | 'PAID_HOLDING' | 'PENDING_HUB_ASSIGNMENT' | 'SHIPPING_TO_HUB' | 'RECEIVED_AT_HUB' | 'REJECTED_AT_HUB' | 'SHIPPING' | 'COMPLETED' | 'CANCELLED';
+  status: 'PENDING_PAYMENT' | 'PAID_HOLDING' | 'PENDING_HUB_ASSIGNMENT' | 'SHIPPING_TO_HUB' | 'RECEIVED_AT_HUB' | 'REJECTED_AT_HUB' | 'SHIPPING' | 'COMPLETED' | 'CANCELLED' | 'RETURNING_TO_HUB' | 'RETURNED_TO_HUB' | 'RETURNING_TO_SELLER' | 'RETURNED_TO_SELLER';
   hubCode?: 'BAC' | 'TRUNG' | 'NAM';
   shippingCodeToHub?: string;
   shippingCodeToBuyer?: string;
@@ -116,6 +116,10 @@ export interface Order {
   shippingFeeToBuyer?: number;
   verificationReport?: string;
   verifiedAt?: string;
+  shippingCodeReturnToSeller?: string;
+  shippingFeeReturnToSeller?: number;
+  returnVerificationReport?: string;
+  returnedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
