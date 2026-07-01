@@ -173,7 +173,12 @@ public class ListingService {
 
     @Transactional
     public Page<ListingResponse> getMyListings(Long userId, Pageable pageable) {
-        return listingRepository.findBySellerId(userId, pageable)
+        org.springframework.data.domain.Pageable sortedPageable = org.springframework.data.domain.PageRequest.of(
+                pageable.getPageNumber(),
+                pageable.getPageSize(),
+                org.springframework.data.domain.Sort.by("id").descending()
+        );
+        return listingRepository.findBySellerId(userId, sortedPageable)
                 .map(ListingResponse::fromEntity);
     }
 

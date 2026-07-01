@@ -41,7 +41,7 @@ public class AdminController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        return ResponseEntity.ok(listingService.getAllListingsForAdmin(search, PageRequest.of(page, size)));
+        return ResponseEntity.ok(listingService.getAllListingsForAdmin(search, PageRequest.of(page, size, org.springframework.data.domain.Sort.by("id").descending())));
     }
 
     // Lấy danh sách tin chờ duyệt
@@ -50,7 +50,7 @@ public class AdminController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        return ResponseEntity.ok(listingService.getPendingListings(PageRequest.of(page, size)));
+        return ResponseEntity.ok(listingService.getPendingListings(PageRequest.of(page, size, org.springframework.data.domain.Sort.by("id").descending())));
     }
 
     // Duyệt tin
@@ -78,7 +78,7 @@ public class AdminController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        return ResponseEntity.ok(reportService.getPendingReports(PageRequest.of(page, size)));
+        return ResponseEntity.ok(reportService.getPendingReports(PageRequest.of(page, size, org.springframework.data.domain.Sort.by("id").descending())));
     }
 
     // Xác nhận báo cáo là đúng -> Gỡ bài
@@ -119,7 +119,7 @@ public class AdminController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        return ResponseEntity.ok(userService.getUsers(search, PageRequest.of(page, size)));
+        return ResponseEntity.ok(userService.getUsers(search, PageRequest.of(page, size, org.springframework.data.domain.Sort.by("id").descending())));
     }
 
     @PutMapping("/users/{id}/ban")

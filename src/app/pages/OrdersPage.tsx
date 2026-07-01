@@ -18,6 +18,14 @@ import {
   ArrowRight,
   ShieldAlert
 } from 'lucide-react';
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '../components/ui/pagination';
 import { useApp } from '../../context/AppContext';
 
 export default function OrdersPage() {
@@ -27,7 +35,9 @@ export default function OrdersPage() {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [currentPage, setCurrentPage] = useState<number>(0);
-  const itemsPerPage = 5;
+  const [totalPages, setTotalPages] = useState<number>(0);
+  const [totalElements, setTotalElements] = useState<number>(0);
+  const itemsPerPage = 20;
 
   // Toast notification state
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
@@ -51,21 +61,26 @@ export default function OrdersPage() {
   useEffect(() => {
     if (!user?.id) return;
     loadOrders();
-  }, [user]);
+  }, [user, activeTab, currentPage, statusFilter]);
 
   const loadOrders = async () => {
     try {
       setLoading(true);
-      const buyerResponse = await axios.get(`http://localhost:8080/api/orders/buyer/${user?.id}`);
-      const sellerResponse = await axios.get(`http://localhost:8080/api/orders/seller/${user?.id}`);
+      const url = activeTab === 'buying'
+        ? `http://localhost:8080/api/orders/buyer/${user?.id}?page=${currentPage}&size=${itemsPerPage}&status=${statusFilter}`
+        : `http://localhost:8080/api/orders/seller/${user?.id}?page=${currentPage}&size=${itemsPerPage}&status=${statusFilter}`;
       
-      // Combine and sort by id descending (newest first)
-      const allOrders = [
-        ...buyerResponse.data.map((o: any) => ({ ...o, _isBuyer: true })),
-        ...sellerResponse.data.map((o: any) => ({ ...o, _isBuyer: false }))
-      ].sort((a, b) => b.id - a.id);
+      const res = await axios.get(url);
+      const data = res.data;
+      
+      const content = (data.content || []).map((o: any) => ({
+        ...o,
+        _isBuyer: activeTab === 'buying'
+      }));
 
-      setOrders(allOrders);
+      setOrders(content);
+      setTotalPages(data.totalPages || 0);
+      setTotalElements(data.totalElements || 0);
     } catch (error) {
       console.error(error);
     } finally {
@@ -212,21 +227,7 @@ export default function OrdersPage() {
     }
   };
 
-  const totalTabOrders = orders.filter(o => 
-    activeTab === 'buying' ? o._isBuyer : !o._isBuyer
-  ).length;
-
-  const filteredOrders = orders.filter(o => {
-    const matchesTab = activeTab === 'buying' ? o._isBuyer : !o._isBuyer;
-    const matchesStatus = statusFilter === 'ALL' || o.status === statusFilter;
-    return matchesTab && matchesStatus;
-  });
-
-  const totalPages = Math.ceil(filteredOrders.length / itemsPerPage);
-  const paginatedOrders = filteredOrders.slice(
-    currentPage * itemsPerPage,
-    (currentPage + 1) * itemsPerPage
-  );
+  const paginatedOrders = orders;
 
   return (
     <div className="min-h-screen bg-gray-50/50 py-10">
@@ -249,7 +250,7 @@ export default function OrdersPage() {
             }`}
           >
             <ShoppingBagIcon className="w-4 h-4" />
-            Đơn mua của tôi ({orders.filter(o => o._isBuyer).length})
+            Đơn mua của tôi
           </button>
           <button
             onClick={() => handleTabChange('selling')}
@@ -260,7 +261,7 @@ export default function OrdersPage() {
             }`}
           >
             <TagIcon className="w-4 h-4" />
-            Đơn bán của tôi ({orders.filter(o => !o._isBuyer).length})
+            Đơn bán của tôi
           </button>
         </div>
 
@@ -290,9 +291,9 @@ export default function OrdersPage() {
               <option value="RETURNED_TO_SELLER">Đã trả hàng về người bán</option>
             </select>
           </div>
-          {filteredOrders.length > 0 && (
+          {totalElements > 0 && (
             <span className="text-xs text-gray-500 font-medium">
-              Tìm thấy <span className="font-bold text-gray-800">{filteredOrders.length}</span> đơn hàng
+              Tìm thấy <span className="font-bold text-gray-800">{totalElements}</span> đơn hàng
             </span>
           )}
         </div>
@@ -303,7 +304,7 @@ export default function OrdersPage() {
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
             <p className="text-sm text-gray-500 mt-3 font-medium">Đang tải danh sách đơn hàng...</p>
           </div>
-        ) : totalTabOrders === 0 ? (
+        ) : totalElements === 0 ? (
           <div className="bg-white rounded-3xl p-16 text-center shadow-sm border border-gray-100 flex flex-col items-center justify-center">
             <div className="w-20 h-20 bg-gray-50 text-gray-400 rounded-full flex items-center justify-center mb-4">
               <Package className="w-10 h-10" />
@@ -315,7 +316,7 @@ export default function OrdersPage() {
                 : 'Chưa có người mua nào đặt hàng sản phẩm laptop của bạn.'}
             </p>
           </div>
-        ) : filteredOrders.length === 0 ? (
+        ) : orders.length === 0 ? (
           <div className="bg-white rounded-3xl p-16 text-center shadow-sm border border-gray-100 flex flex-col items-center justify-center">
             <div className="w-20 h-20 bg-gray-50 text-gray-400 rounded-full flex items-center justify-center mb-4">
               <Package className="w-10 h-10" />
@@ -647,30 +648,41 @@ export default function OrdersPage() {
             })}
 
             {/* Pagination Controls */}
-            {totalPages > 1 && (
-              <div className="mt-8 flex justify-between items-center bg-white p-4 rounded-2xl border border-gray-200/80 shadow-sm text-xs">
-                <span className="text-gray-500 font-medium">
-                  Hiển thị {currentPage * itemsPerPage + 1} - {Math.min((currentPage + 1) * itemsPerPage, filteredOrders.length)} trong {filteredOrders.length} đơn hàng
-                </span>
-                <div className="flex gap-2 items-center">
-                  <button
-                    disabled={currentPage === 0}
-                    onClick={() => setCurrentPage(prev => Math.max(0, prev - 1))}
-                    className="px-3 py-2 border border-gray-200 rounded-xl bg-white hover:bg-gray-50 disabled:opacity-50 text-gray-600 transition-colors font-bold"
-                  >
-                    Trước
-                  </button>
-                  <span className="px-4 py-2 bg-blue-50 border border-blue-200 text-blue-600 font-black rounded-xl text-center min-w-[70px]">
-                    {currentPage + 1} / {totalPages}
-                  </span>
-                  <button
-                    disabled={currentPage >= totalPages - 1}
-                    onClick={() => setCurrentPage(prev => Math.min(totalPages - 1, prev + 1))}
-                    className="px-3 py-2 border border-gray-200 rounded-xl bg-white hover:bg-gray-50 disabled:opacity-50 text-gray-600 transition-colors font-bold"
-                  >
-                    Sau
-                  </button>
-                </div>
+            {totalPages >= 1 && (
+              <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-center bg-white p-4 rounded-3xl border border-gray-200/80 shadow-sm">
+                <Pagination>
+                  <PaginationPrevious
+                    onClick={() => currentPage > 0 && setCurrentPage(currentPage - 1)}
+                    className={`disabled:opacity-50 ${currentPage === 0 ? 'pointer-events-none opacity-50' : ''}`}
+                    aria-disabled={currentPage === 0}
+                  />
+                  <PaginationContent>
+                    {(() => {
+                      const pages = [];
+                      const delta = 2;
+                      const left = Math.max(0, currentPage - delta);
+                      const right = Math.min(totalPages - 1, currentPage + delta);
+                      for (let i = left; i <= right; i++) {
+                        pages.push(i);
+                      }
+                      return pages.map(p => (
+                        <PaginationItem key={p}>
+                          <PaginationLink
+                            onClick={() => setCurrentPage(p)}
+                            isActive={p === currentPage}
+                          >
+                            {p + 1}
+                          </PaginationLink>
+                        </PaginationItem>
+                      ));
+                    })()}
+                  </PaginationContent>
+                  <PaginationNext
+                    onClick={() => currentPage < totalPages - 1 && setCurrentPage(currentPage + 1)}
+                    className={`disabled:opacity-50 ${currentPage === totalPages - 1 ? 'pointer-events-none opacity-50' : ''}`}
+                    aria-disabled={currentPage === totalPages - 1}
+                  />
+                </Pagination>
               </div>
             )}
           </div>

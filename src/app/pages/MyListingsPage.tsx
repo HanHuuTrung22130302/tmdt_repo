@@ -4,6 +4,14 @@ import { Plus, Edit, Trash2, Eye, MessageSquare, Zap } from 'lucide-react';
 import { CONDITIONS } from '../../utils/constants';
 import { listingService } from '../../services/listingService';
 import React from 'react';
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '../components/ui/pagination';
 
 // Định nghĩa Type chuẩn với cấu trúc Backend trả về
 type ListingResponse = {
@@ -118,8 +126,8 @@ export default function MyListingsPage() {
 
       try {
         setIsLoading(true);
-        // Gọi API lấy 10 sản phẩm mỗi trang
-        const data = await listingService.getMyListings(userId, currentPage, 10);
+        // Gọi API lấy 20 sản phẩm mỗi trang
+        const data = await listingService.getMyListings(userId, currentPage, 20);
         
         setMyListings(data.content);
         setTotalPages(data.totalPages);
@@ -475,25 +483,41 @@ export default function MyListingsPage() {
         )}
 
         {/* Nút Phân trang (Pagination) */}
-        {totalPages > 1 && (
-          <div className="flex justify-center items-center gap-4 mt-8">
-            <button 
-              onClick={() => setCurrentPage(prev => Math.max(0, prev - 1))}
-              disabled={currentPage === 0 || isLoading}
-              className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg disabled:opacity-50 disabled:bg-gray-100 hover:bg-gray-50 transition-colors font-medium"
-            >
-              Trang trước
-            </button>
-            <span className="text-gray-600 font-medium">
-              Trang {currentPage + 1} / {totalPages}
-            </span>
-            <button 
-              onClick={() => setCurrentPage(prev => Math.min(totalPages - 1, prev + 1))}
-              disabled={currentPage === totalPages - 1 || isLoading}
-              className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg disabled:opacity-50 disabled:bg-gray-100 hover:bg-gray-50 transition-colors font-medium"
-            >
-              Trang tiếp
-            </button>
+        {totalPages >= 1 && (
+          <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-center bg-white p-4 rounded-xl border border-gray-150 shadow-sm">
+            <Pagination>
+              <PaginationPrevious
+                onClick={() => currentPage > 0 && setCurrentPage(currentPage - 1)}
+                className={`disabled:opacity-50 ${currentPage === 0 ? 'pointer-events-none opacity-50' : ''}`}
+                aria-disabled={currentPage === 0}
+              />
+              <PaginationContent>
+                {(() => {
+                  const pages = [];
+                  const delta = 2;
+                  const left = Math.max(0, currentPage - delta);
+                  const right = Math.min(totalPages - 1, currentPage + delta);
+                  for (let i = left; i <= right; i++) {
+                    pages.push(i);
+                  }
+                  return pages.map(p => (
+                    <PaginationItem key={p}>
+                      <PaginationLink
+                        onClick={() => setCurrentPage(p)}
+                        isActive={p === currentPage}
+                      >
+                        {p + 1}
+                      </PaginationLink>
+                    </PaginationItem>
+                  ));
+                })()}
+              </PaginationContent>
+              <PaginationNext
+                onClick={() => currentPage < totalPages - 1 && setCurrentPage(currentPage + 1)}
+                className={`disabled:opacity-50 ${currentPage === totalPages - 1 ? 'pointer-events-none opacity-50' : ''}`}
+                aria-disabled={currentPage === totalPages - 1}
+              />
+            </Pagination>
           </div>
         )}
 

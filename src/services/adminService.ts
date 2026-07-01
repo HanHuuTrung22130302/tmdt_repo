@@ -36,10 +36,10 @@ export const adminService = {
     const response = await fetch(`${API_BASE_URL}/listings/pending?page=${page}&size=${size}`);
     if (!response.ok) throw new Error('Failed to fetch pending listings');
     const data = await response.json();
-    return data.content || [];
+    return data;
   },
 
-  getAllListings: async (page = 0, size = 50, search = '') => {
+  getAllListings: async (page = 0, size = 20, search = '') => {
     const url = new URL(`${API_BASE_URL}/listings`);
     url.searchParams.append('page', page.toString());
     url.searchParams.append('size', size.toString());
@@ -77,7 +77,7 @@ export const adminService = {
     const response = await fetch(`${API_BASE_URL}/reports/pending?page=${page}&size=${size}`);
     if (!response.ok) throw new Error('Failed to fetch pending reports');
     const data = await response.json();
-    return data.content as ReportResponse[];
+    return data;
   },
 
   resolveReport: async (reportId: number, adminId: number) => {
@@ -187,8 +187,8 @@ export const adminService = {
   },
 
   // --- ORDERS ESCROW MANAGEMENT ---
-  getOrders: async () => {
-    const response = await fetch(`http://localhost:8080/api/orders/admin/all`);
+  getOrders: async (page = 0, size = 20, status = 'ALL') => {
+    const response = await fetch(`http://localhost:8080/api/orders/admin/all?page=${page}&size=${size}&status=${status}`);
     if (!response.ok) throw new Error('Failed to fetch orders');
     return response.json();
   },
