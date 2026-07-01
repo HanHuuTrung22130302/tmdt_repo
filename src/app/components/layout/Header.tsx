@@ -9,7 +9,8 @@ import {
   LogOut,
   LayoutDashboard,
   Package,
-  Scale
+  Scale,
+  ShoppingBag
 } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
 
@@ -133,6 +134,13 @@ export function Header() {
                       >
                         <Package className="w-4 h-4" />
                         Tin đăng của tôi
+                      </Link>
+                      <Link
+                        to="/orders"
+                        className="flex items-center gap-2 px-3 py-2 text-gray-700 hover:bg-gray-100 rounded-lg"
+                      >
+                        <ShoppingBag className="w-4 h-4" />
+                        Đơn hàng của tôi
                       </Link>
                       {user?.role === 'admin' && (
                         <Link

@@ -467,6 +467,7 @@ public class GhnService {
             return response.body();
         } catch (Exception e) {
             return "{\"code\":500,\"message\":\"" + e.getMessage() + "\"}";
+        }
     }
 
     public String createReturnShippingOrderToSeller(Order order, com.example.backend.enums.AppHub hub) {
@@ -479,7 +480,7 @@ public class GhnService {
 
             com.example.backend.entity.User seller = order.getSeller();
             String toName = (seller != null && seller.getFullName() != null) ? seller.getFullName() : "Seller";
-            String toPhone = (seller != null && seller.getPhoneNumber() != null) ? seller.getPhoneNumber() : "0901234567";
+            String toPhone = (seller != null && seller.getPhone() != null) ? seller.getPhone() : "0901234567";
             String toAddress = (order.getListing() != null && order.getListing().getLocation() != null) ? order.getListing().getLocation() : "Seller Address";
 
             int toDistrictId = 1454;
