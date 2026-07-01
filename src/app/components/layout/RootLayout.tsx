@@ -14,7 +14,7 @@ export function RootLayout() {
 
   const hideHeaderRoutes = ['/login', '/register'];
 
-  const shouldHideHeader = hideHeaderRoutes.includes(pathname);
+  const shouldHideHeader = hideHeaderRoutes.includes(pathname) || pathname.startsWith('/admin');
 
 
   return (
@@ -27,7 +27,8 @@ export function RootLayout() {
 
       {!shouldHideHeader && <Footer />}
 
-      <AiChatbot />
+      {!shouldHideHeader && <AiChatbot />}
     </div>
   );
+
 }

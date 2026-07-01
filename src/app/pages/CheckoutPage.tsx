@@ -80,8 +80,17 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     fetch(`http://localhost:8080/api/listings/${id}`)
-      .then(res => res.json())
-      .then(data => setListing(data));
+      .then(res => {
+        if (!res.ok) {
+          throw new Error('Listing not found or already sold');
+        }
+        return res.json();
+      })
+      .then(data => setListing(data))
+      .catch(err => {
+        console.error(err);
+        setErrorMessage('Sản phẩm không tồn tại hoặc đã được bán.');
+      });
 
     fetch('http://localhost:8080/api/ghn/provinces')
       .then(res => res.json())
@@ -242,7 +251,7 @@ export default function CheckoutPage() {
           },
           body: JSON.stringify({
             buyerId: user?.id,
-            listingId: listing.id,
+            listingId: listing?.id,
             receiverName: trimmedName,
             receiverPhone: trimmedPhone,
             shippingAddress: fullAddress,

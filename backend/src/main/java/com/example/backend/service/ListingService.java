@@ -35,7 +35,7 @@ public class ListingService {
     private final BrandRepository brandRepository;
     private final CloudinaryService cloudinaryService;
     private final NotificationRepository notificationRepository;
-    private final AiService aiService;
+    private final OllamaService ollamaService;
 
     @Transactional
     public ListingResponse createListing(ListingCreateRequest request) throws IOException {
@@ -104,35 +104,31 @@ public class ListingService {
         }
 
         Listing savedListing = listingRepository.save(listing);
-
-        // Chạy kiểm duyệt AI
-        try {
-            aiService.verifyListing(savedListing);
-            
-            // Tự động từ chối nếu điểm nghi vấn >= 90% (0.9)
-            if (Boolean.TRUE.equals(savedListing.getIsSuspiciousAi()) && savedListing.getAiSuspicionScore() >= 0.9) {
-                savedListing.setStatus(ListingStatus.REJECTED);
-                String autoRejectReason = "Hệ thống AI tự động từ chối (Nghi vấn vi phạm >= 90%): " + 
-                        (savedListing.getAiAnalysisReasons() != null ? savedListing.getAiAnalysisReasons() : "Phát hiện vi phạm nghiêm trọng.");
-                savedListing.setRejectionReason(autoRejectReason);
-                listingRepository.save(savedListing);
-                
-                // Gửi thông báo cho người bán
-                Notification notification = Notification.builder()
-                        .user(savedListing.getSeller())
-                        .message("Bài đăng không được duyệt do: " + autoRejectReason)
-                        .type("DANGER")
-                        .isRead(false)
-                        .createdAt(LocalDateTime.now())
-                        .build();
-                notificationRepository.save(notification);
+      
+        // Generate AI Review asynchronously in background
+        final Long listingId = savedListing.getId();
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try {
+                // Sleep for 1 second to ensure the main transaction commits the listing first
+                Thread.sleep(1000);
+                listingRepository.findById(listingId).ifPresent(lst -> {
+                    try {
+                        String aiReview = ollamaService.generateReview(lst);
+                        lst.setAiDescription(aiReview);
+                        listingRepository.save(lst);
+                    } catch (Exception e) {
+                        System.err.println("Lỗi gọi Ollama trong background: " + e.getMessage());
+                    }
+                });
+            } catch (Exception e) {
+                System.err.println("Lỗi khi sinh đánh giá AI chạy ngầm: " + e.getMessage());
             }
-        } catch (Exception e) {
-            System.err.println("Failed to run AI fraud/spam detection: " + e.getMessage());
-        }
+        });
 
         return ListingResponse.fromEntity(savedListing);
     }
+
+
 
     @Transactional
     public Page<ListingResponse> getPendingListings(Pageable pageable) {
@@ -141,7 +137,18 @@ public class ListingService {
     }
 
     @Transactional
+    public Page<ListingResponse> getAllListingsForAdmin(String search, Pageable pageable) {
+        if (search != null && !search.trim().isEmpty()) {
+            return listingRepository.findByTitleContainingIgnoreCase(search, pageable)
+                    .map(ListingResponse::fromEntity);
+        }
+        return listingRepository.findAll(pageable)
+                .map(ListingResponse::fromEntity);
+    }
+
+    @Transactional
     public ListingResponse getListingByIdForAdmin(Long id) {
+
         Listing listing = listingRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy tin đăng"));
         return ListingResponse.fromEntity(listing);
@@ -305,4 +312,4 @@ public class ListingService {
         );
     }
 }
-
+

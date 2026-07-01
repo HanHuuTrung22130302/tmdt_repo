@@ -1,6 +1,7 @@
 package com.example.backend.entity;
 
 import com.example.backend.enums.ListingStatus;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -40,6 +41,10 @@ public class Listing {
 
     @Column(columnDefinition = "TEXT")
     private String description;
+
+    @Column(name = "ai_description", columnDefinition = "TEXT")
+    private String aiDescription;
+
 
     @Column(nullable = false, precision = 15, scale = 2)
     private BigDecimal price;
@@ -100,7 +105,9 @@ public class Listing {
     private List<ListingReport> reports = new ArrayList<>();
 
     @OneToMany(mappedBy = "listing", cascade = CascadeType.ALL, orphanRemoval = true)
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private List<Order> orders = new ArrayList<>();
+
 
     @CreationTimestamp
 

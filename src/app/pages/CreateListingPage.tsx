@@ -18,6 +18,252 @@ type LocationOption = {
   name: string;
 };
 
+const CPU_LIST = [
+  // Cổ / Cũ
+  'Intel Core i3-2310M',
+  'Intel Core i3-3110M',
+  'Intel Core i3-3220M',
+  'Intel Core i5-2410M',
+  'Intel Core i5-2430M',
+  'Intel Core i5-2520M',
+  'Intel Core i5-3210M',
+  'Intel Core i5-3320M',
+  'Intel Core i7-2620M',
+  'Intel Core i7-3520M',
+  'Intel Core i7-3610QM',
+  // Thế hệ 4 - 5 (Haswell / Broadwell)
+  'Intel Core i5-4200U',
+  'Intel Core i5-4300U',
+  'Intel Core i7-4600U',
+  'Intel Core i7-4700HQ',
+  'Intel Core i5-5200U',
+  'Intel Core i7-5500U',
+  // Thế hệ 6 - 7 - 8 (Skylake / Kaby Lake / Coffee Lake)
+  'Intel Core i5-6200U',
+  'Intel Core i7-6500U',
+  'Intel Core i5-7200U',
+  'Intel Core i7-7500U',
+  'Intel Core i7-7700HQ',
+  'Intel Core i5-8250U',
+  'Intel Core i5-8350U',
+  'Intel Core i7-8550U',
+  'Intel Core i7-8750H',
+  // Thế hệ 10 - 11 (Comet Lake / Ice Lake / Tiger Lake)
+  'Intel Core i3-10110U',
+  'Intel Core i5-10210U',
+  'Intel Core i7-10510U',
+  'Intel Core i5-10300H',
+  'Intel Core i7-10750H',
+  'Intel Core i5-1135G7',
+  'Intel Core i7-1165G7',
+  'Intel Core i5-11400H',
+  'Intel Core i7-11800H',
+  // Thế hệ 12 - 13 - 14 (Alder Lake / Raptor Lake)
+  'Intel Core i5-1235U',
+  'Intel Core i5-1240P',
+  'Intel Core i5-12500H',
+  'Intel Core i7-1260P',
+  'Intel Core i7-12700H',
+  'Intel Core i5-1335U',
+  'Intel Core i5-1340P',
+  'Intel Core i5-13500H',
+  'Intel Core i7-1360P',
+  'Intel Core i7-13700H',
+  'Intel Core i9-13900H',
+  'Intel Core i7-14700HX',
+  'Intel Core i9-14900HX',
+  // Intel Core Ultra (Thế hệ mới)
+  'Intel Core Ultra 5-125H',
+  'Intel Core Ultra 7-155H',
+  'Intel Core Ultra 9-185H',
+  // AMD Ryzen U / HS / HX Series
+  'AMD Ryzen 3 3200U',
+  'AMD Ryzen 5 3500U',
+  'AMD Ryzen 5 4500U',
+  'AMD Ryzen 7 4700U',
+  'AMD Ryzen 5 5500U',
+  'AMD Ryzen 5 5600H',
+  'AMD Ryzen 7 5700U',
+  'AMD Ryzen 7 5800H',
+  'AMD Ryzen 5 6600U',
+  'AMD Ryzen 7 6800U',
+  'AMD Ryzen 7 6800H',
+  'AMD Ryzen 5 7530U',
+  'AMD Ryzen 7 7730U',
+  'AMD Ryzen 5 7640HS',
+  'AMD Ryzen 7 7840HS',
+  'AMD Ryzen 9 7940HS',
+  'AMD Ryzen 7 8840HS',
+  // Apple Silicon
+  'Apple M1',
+  'Apple M1 Pro',
+  'Apple M1 Max',
+  'Apple M2',
+  'Apple M2 Pro',
+  'Apple M2 Max',
+  'Apple M3',
+  'Apple M3 Pro',
+  'Apple M3 Max',
+  'Apple M4',
+  'Apple M4 Pro',
+  'Apple M4 Max',
+  // Snapdragon
+  'Snapdragon X Plus X1P-64-100',
+  'Snapdragon X Elite X1E-78-100',
+  'Snapdragon X Elite X1E-84-100'
+];
+
+
+const RAM_LIST = [
+  '4 GB',
+  '8 GB',
+  '12 GB',
+  '16 GB',
+  '24 GB',
+  '32 GB',
+  '48 GB',
+  '64 GB',
+  '96 GB',
+  '128 GB'
+];
+
+const STORAGE_LIST = [
+  '128 GB SSD',
+  '256 GB SSD',
+  '512 GB SSD',
+  '1 TB SSD',
+  '2 TB SSD',
+  '4 TB SSD',
+  '500 GB HDD',
+  '1 TB HDD'
+];
+
+const SCREEN_LIST = [
+  '11.6 inch',
+  '12.5 inch',
+  '13.3 inch',
+  '13.4 inch',
+  '13.6 inch',
+  '14.0 inch',
+  '14.2 inch',
+  '14.5 inch',
+  '15.4 inch',
+  '15.6 inch',
+  '16.0 inch',
+  '16.2 inch',
+  '17.3 inch'
+];
+
+const GPU_LIST = [
+  'Intel Iris Xe Graphics',
+  'Intel UHD Graphics',
+  'AMD Radeon 780M',
+  'AMD Radeon Graphics',
+  'Apple M1 8-Core GPU',
+  'Apple M2 10-Core GPU',
+  'Apple M3 10-Core GPU',
+  'NVIDIA GeForce GTX 1650',
+  'NVIDIA GeForce RTX 3050',
+  'NVIDIA GeForce RTX 4050',
+  'NVIDIA GeForce RTX 4060',
+  'NVIDIA GeForce RTX 4070',
+  'NVIDIA GeForce RTX 4085',
+  'NVIDIA GeForce RTX 4090'
+];
+
+const BATTERY_LIST = [
+  'Hỏng pin / Chai pin',
+  'Khoảng 15 - 30 phút',
+  'Dưới 1 giờ',
+  '1 - 2 giờ',
+  '2 - 3 giờ',
+  '3 - 4 giờ',
+  '4 - 6 giờ',
+  'Trên 6 giờ'
+];
+
+type SearchableSelectProps = {
+  label: string;
+  value: string;
+  onChange: (val: string) => void;
+  options: string[];
+  placeholder?: string;
+  required?: boolean;
+};
+
+function SearchableSelect({ label, value, onChange, options, placeholder, required = false }: SearchableSelectProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    setSearch(value);
+  }, [value]);
+
+  const filteredOptions = options.filter(opt =>
+    opt.toLowerCase().includes(search.toLowerCase())
+  );
+
+  return (
+    <div className="relative">
+      <label className="block text-sm font-medium text-gray-700 mb-2">{label}</label>
+      <div className="relative">
+        <input
+          type="text"
+          required={required}
+          value={search}
+          placeholder={placeholder || `Chọn ${label.toLowerCase()}`}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setIsOpen(true);
+            const match = options.find(opt => opt.toLowerCase() === e.target.value.toLowerCase());
+            if (match) {
+              onChange(match);
+            } else {
+              onChange(e.target.value);
+            }
+          }}
+          onFocus={() => setIsOpen(true)}
+          onBlur={() => {
+            setTimeout(() => {
+              setIsOpen(false);
+              const match = options.find(opt => opt.toLowerCase() === search.toLowerCase());
+              if (match) {
+                onChange(match);
+                setSearch(match);
+              } else {
+                onChange(search);
+              }
+            }, 250);
+          }}
+          className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+        />
+        <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400 text-xs">
+          ▼
+        </div>
+      </div>
+
+      {isOpen && filteredOptions.length > 0 && (
+        <div className="absolute z-10 w-full mt-1 bg-white border rounded-lg shadow-lg max-h-60 overflow-y-auto">
+          {filteredOptions.map((opt) => (
+            <button
+              key={opt}
+              type="button"
+              onMouseDown={() => {
+                onChange(opt);
+                setSearch(opt);
+                setIsOpen(false);
+              }}
+              className="w-full text-left px-4 py-2 text-sm hover:bg-blue-50 text-gray-800 transition-colors font-medium"
+            >
+              {opt}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function CreateListingPage() {
   const navigate = useNavigate();
 
@@ -55,12 +301,17 @@ export default function CreateListingPage() {
     price: '',
     description: '',
     contactPhone: '',
+    battery: '',
+    weight: '',
+    color: '',
+    warrantyInfo: '',
     // Thay thế 'location' bằng 4 trường chi tiết
     province: '',
     district: '',
     ward: '',
     street: ''
   });
+
 
   // Gọi API lấy Brands, Categories và Tỉnh/Thành khi trang load
   useEffect(() => {
@@ -189,9 +440,14 @@ export default function CreateListingPage() {
       data.append('storage', formData.storage);
       data.append('gpu', formData.gpu);
       data.append('screen', formData.screen);
+      data.append('battery', formData.battery);
+      data.append('weight', formData.weight);
+      data.append('color', formData.color);
+      data.append('warrantyInfo', formData.warrantyInfo);
       data.append('laptopCondition', formData.laptopCondition);
 
       imageFiles.forEach(file => {
+
         data.append('images', file);
       });
 
@@ -367,66 +623,95 @@ export default function CreateListingPage() {
 
           {/* CẤU HÌNH */}
           <div className="bg-white rounded-lg shadow-sm p-6">
-            <h2 className="font-semibold text-gray-900 mb-4">Cấu hình</h2>
-            <div className="grid grid-cols-2 gap-4">
+            <h2 className="font-semibold text-gray-900 mb-4">Cấu hình chi tiết</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <SearchableSelect
+                label="CPU *"
+                value={formData.cpu}
+                onChange={(val) => updateField('cpu', val)}
+                options={CPU_LIST}
+                placeholder="VD: Intel Core i7, Apple M3..."
+                required
+              />
+
+              <SearchableSelect
+                label="RAM *"
+                value={formData.ram}
+                onChange={(val) => updateField('ram', val)}
+                options={RAM_LIST}
+                placeholder="VD: 16 GB, 32 GB..."
+                required
+              />
+
+              <SearchableSelect
+                label="Ổ cứng *"
+                value={formData.storage}
+                onChange={(val) => updateField('storage', val)}
+                options={STORAGE_LIST}
+                placeholder="VD: 512 GB SSD..."
+                required
+              />
+
+              <SearchableSelect
+                label="Card đồ họa (GPU)"
+                value={formData.gpu}
+                onChange={(val) => updateField('gpu', val)}
+                options={GPU_LIST}
+                placeholder="VD: NVIDIA RTX 4060..."
+              />
+
+              <SearchableSelect
+                label="Kích thước màn hình"
+                value={formData.screen}
+                onChange={(val) => updateField('screen', val)}
+                options={SCREEN_LIST}
+                placeholder="VD: 14.0 inch, 15.6 inch..."
+              />
+
+              <SearchableSelect
+                label="Dung lượng Pin"
+                value={formData.battery}
+                onChange={(val) => updateField('battery', val)}
+                options={BATTERY_LIST}
+                placeholder="Chọn thời lượng pin (VD: 2 - 3 giờ...)"
+              />
+
+
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">CPU *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Trọng lượng (kg)</label>
                 <input
                   type="text"
-                  required
-                  value={formData.cpu}
-                  onChange={(e) => updateField('cpu', e.target.value)}
-                  placeholder="VD: Intel Core i7-13700H, AMD Ryzen 5 7535HS, Apple M3 Pro..."
+                  value={formData.weight}
+                  onChange={(e) => updateField('weight', e.target.value)}
+                  placeholder="VD: 1.4, 2.1..."
                   className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
+
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">RAM *</label>
-                <select
-                  required
-                  value={formData.ram}
-                  onChange={(e) => updateField('ram', e.target.value)}
-                  className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="">Chọn RAM</option>
-                  {RAM_OPTIONS.map(ram => <option key={ram} value={ram}>{ram}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Ổ cứng *</label>
-                <select
-                  required
-                  value={formData.storage}
-                  onChange={(e) => updateField('storage', e.target.value)}
-                  className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="">Chọn ổ cứng</option>
-                  {STORAGE_OPTIONS.map(storage => <option key={storage} value={storage}>{storage}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">GPU (Card màn hình)</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Màu sắc</label>
                 <input
                   type="text"
-                  value={formData.gpu}
-                  onChange={(e) => updateField('gpu', e.target.value)}
-                  placeholder="VD: NVIDIA RTX 4060, AMD Radeon RX 7600M, Intel Iris Xe..."
+                  value={formData.color}
+                  onChange={(e) => updateField('color', e.target.value)}
+                  placeholder="VD: Xám Space, Bạc, Đen..."
                   className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
-              <div className="col-span-2">
-                <label className="block text-sm font-medium text-gray-700 mb-2">Màn hình</label>
-                <select
-                  value={formData.screen}
-                  onChange={(e) => updateField('screen', e.target.value)}
+
+              <div className="col-span-1 md:col-span-2">
+                <label className="block text-sm font-medium text-gray-700 mb-2">Thông tin bảo hành</label>
+                <input
+                  type="text"
+                  value={formData.warrantyInfo}
+                  onChange={(e) => updateField('warrantyInfo', e.target.value)}
+                  placeholder="VD: Bảo hành chính hãng TGDĐ đến 12/2026, Hết bảo hành..."
                   className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="">Chọn kích thước màn hình (tùy chọn)</option>
-                  {SCREEN_SIZES.map(screen => <option key={screen} value={screen}>{screen}</option>)}
-                </select>
+                />
               </div>
             </div>
           </div>
+
 
           {/* MÔ TẢ CHI TIẾT */}
           <div className="bg-white rounded-lg shadow-sm p-6">

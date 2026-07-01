@@ -50,6 +50,7 @@ public class PaymentController {
 
     private final ListingBoostRepository listingBoostRepository;
 
+    private final com.example.backend.repository.VoucherRepository voucherRepository;
 
     @PostMapping("/boost/create")
     public ResponseEntity<?> createBoostPayment(
@@ -392,8 +393,9 @@ public void paymentReturn(
     if ("00".equals(responseCode)) {
 
         order.setStatus(
-                OrderStatus.PAID_HOLDING
+                OrderStatus.PENDING_HUB_ASSIGNMENT
         );
+
 
         order.setUpdatedAt(
                 LocalDateTime.now()
@@ -431,6 +433,13 @@ public void paymentReturn(
     if (listing != null) {
         listing.setStatus(com.example.backend.enums.ListingStatus.APPROVED);
         listingRepository.save(listing);
+    }
+
+    // Restore voucher usage count
+    com.example.backend.entity.Voucher voucher = order.getVoucher();
+    if (voucher != null && voucher.getUsedCount() != null && voucher.getUsedCount() > 0) {
+        voucher.setUsedCount(voucher.getUsedCount() - 1);
+        voucherRepository.save(voucher);
     }
 
 

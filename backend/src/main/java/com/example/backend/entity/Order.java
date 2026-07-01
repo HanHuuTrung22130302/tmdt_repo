@@ -46,9 +46,11 @@ public class Order {
             "images",
             "boosts",
             "reports",
-            "spec"
+            "spec",
+            "orders"
     })
     private Listing listing;
+
 
     private BigDecimal amount;
 
@@ -72,7 +74,42 @@ public class Order {
 
     private BigDecimal shippingFee;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "hub_code")
+    private com.example.backend.enums.AppHub hubCode;
+
+    @Column(name = "shipping_code_to_hub", length = 50)
+    private String shippingCodeToHub;
+
+    @Column(name = "shipping_code_to_buyer", length = 50)
+    private String shippingCodeToBuyer;
+
+    @Column(name = "shipping_fee_to_hub", precision = 15, scale = 2)
+    private BigDecimal shippingFeeToHub;
+
+    @Column(name = "shipping_fee_to_buyer", precision = 15, scale = 2)
+    private BigDecimal shippingFeeToBuyer;
+
+    @Column(name = "verification_report", columnDefinition = "TEXT")
+    private String verificationReport;
+
+    @Column(name = "verified_at")
+    private LocalDateTime verifiedAt;
+
+    @Column(name = "shipping_code_return_to_seller", length = 50)
+    private String shippingCodeReturnToSeller;
+
+    @Column(name = "shipping_fee_return_to_seller", precision = 15, scale = 2)
+    private BigDecimal shippingFeeReturnToSeller;
+
+    @Column(name = "return_verification_report", columnDefinition = "TEXT")
+    private String returnVerificationReport;
+
+    @Column(name = "returned_at")
+    private LocalDateTime returnedAt;
+
     @ManyToOne
+
     @JoinColumn(name = "voucher_id")
     private Voucher voucher;
 
