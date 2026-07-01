@@ -15,4 +15,6 @@ public interface OrderRepository
     java.util.Optional<Order> findByShippingCodeToHub(String shippingCodeToHub);
 
     java.util.Optional<Order> findByShippingCodeToBuyer(String shippingCodeToBuyer);
+
+    java.util.Optional<Order> findByShippingCodeReturnToSeller(String shippingCodeReturnToSeller);
 }
