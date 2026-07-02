@@ -3,6 +3,7 @@ import { Check, Zap, TrendingUp, Eye, Star, Crown } from 'lucide-react';
 import { BOOST_PACKAGES } from '../../utils/constants';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
+import { toast } from 'sonner';
 import { Listing } from '../../types';
 
 export default function BoostPackagePage() {
@@ -54,15 +55,15 @@ export default function BoostPackagePage() {
 
   const handlePayment = async () => {
     if (!user) {
-      alert('Vui lòng đăng nhập để tiếp tục thanh toán');
+      toast.warning('Vui lòng đăng nhập để tiếp tục thanh toán');
       return;
     }
     if (!selectedListingId) {
-      alert('Vui lòng chọn tin đăng cần áp dụng đẩy tin');
+      toast.warning('Vui lòng chọn tin đăng cần áp dụng đẩy tin');
       return;
     }
     if (!selectedPackage) {
-      alert('Vui lòng chọn gói đẩy tin');
+      toast.warning('Vui lòng chọn gói đẩy tin');
       return;
     }
 
@@ -84,10 +85,10 @@ export default function BoostPackagePage() {
       if (data.paymentUrl) {
         window.location.href = data.paymentUrl;
       } else {
-        alert('Tạo phiên thanh toán thất bại');
+        toast.error('Tạo phiên thanh toán thất bại');
       }
     } catch (err: any) {
-      alert(err.message || 'Lỗi thanh toán');
+      toast.error(err.message || 'Lỗi thanh toán');
     } finally {
       setLoadingPayment(false);
     }

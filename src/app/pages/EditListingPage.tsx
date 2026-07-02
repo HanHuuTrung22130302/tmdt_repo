@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, Link, useParams } from 'react-router-dom';
 import { Upload, X } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   CPU_TYPES,
   RAM_OPTIONS,
@@ -360,7 +361,7 @@ export default function EditListingPage() {
 
       } catch (error) {
         console.error(error);
-        alert('Không tải được thông tin tin đăng cũ!');
+        toast.error('Không tải được thông tin tin đăng cũ!');
         navigate('/my-listings');
       } finally {
         setIsLoading(false);
@@ -439,13 +440,13 @@ export default function EditListingPage() {
 
     const userId = localStorage.getItem('userId');
     if (!userId) {
-      alert('Vui lòng đăng nhập lại!');
+      toast.warning('Vui lòng đăng nhập lại!');
       navigate('/login');
       return;
     }
 
     if (retainedImages.length === 0 && newImageFiles.length === 0) {
-      alert('Tin đăng phải có ít nhất 1 hình ảnh!');
+      toast.warning('Tin đăng phải có ít nhất 1 hình ảnh!');
       return;
     }
 
@@ -491,11 +492,11 @@ export default function EditListingPage() {
 
       await listingService.updateListing(id!, data);
 
-      alert('Cập nhật thông tin tin đăng thành công!');
+      toast.success('Cập nhật thông tin tin đăng thành công!');
       navigate('/my-listings');
     } catch (error) {
       console.error(error);
-      alert('Cập nhật tin thất bại!');
+      toast.error('Cập nhật tin thất bại!');
     } finally {
       setIsSubmitting(false);
     }

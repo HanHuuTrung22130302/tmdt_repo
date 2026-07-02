@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom'; // Đổi react-router thành react-router-dom
 import { Plus, Edit, Trash2, Eye, MessageSquare, Zap } from 'lucide-react';
+import { toast } from 'sonner';
 import { CONDITIONS } from '../../utils/constants';
 import { listingService } from '../../services/listingService';
 import React from 'react';
@@ -55,12 +56,12 @@ export default function MyListingsPage() {
         const data = await res.json();
         setSelectedOrder(data);
       } else {
-        alert('Không thể tải thông tin chi tiết đơn hàng');
+        toast.error('Không thể tải thông tin chi tiết đơn hàng');
         setShowOrderModal(false);
       }
     } catch (e) {
       console.error(e);
-      alert('Lỗi kết nối khi tải chi tiết đơn hàng');
+      toast.error('Lỗi kết nối khi tải chi tiết đơn hàng');
       setShowOrderModal(false);
     } finally {
       setModalLoading(false);
@@ -83,15 +84,15 @@ export default function MyListingsPage() {
           method: 'POST'
         });
         if (response.ok) {
-          alert('Đăng lại tin thành công!');
+          toast.success('Đăng lại tin thành công!');
           // Tải lại trang hiện tại bằng cách reload nhẹ hoặc cập nhật state
           window.location.reload();
         } else {
-          alert('Đăng lại tin thất bại!');
+          toast.error('Đăng lại tin thất bại!');
         }
       } catch (error) {
         console.error(error);
-        alert('Lỗi đăng lại tin!');
+        toast.error('Lỗi đăng lại tin!');
       }
     }
   };
@@ -104,13 +105,13 @@ export default function MyListingsPage() {
     if (window.confirm('Bạn có chắc chắn muốn xóa vĩnh viễn tin đăng này không?')) {
       try {
         await listingService.deleteListing(String(listingId), userId);
-        alert('Xóa tin thành công!');
+        toast.success('Xóa tin thành công!');
         
         // Cập nhật lại state danh sách ngay trên UI để ẩn bài vừa xóa mà không cần tải lại trang
         setMyListings(prev => prev.filter(item => item.id !== listingId));
       } catch (error) {
         console.error(error);
-        alert('Xóa bài đăng thất bại!');
+        toast.error('Xóa bài đăng thất bại!');
       }
     }
   };

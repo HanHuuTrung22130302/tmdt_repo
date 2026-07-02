@@ -92,8 +92,9 @@ def is_image_laptop(image_url):
         matched_class = None
         for idx in top5_indices:
             if idx in COMPUTER_CLASSES:
-                matched_class = idx
-                break
+                if probs[idx] >= 0.15:
+                    matched_class = idx
+                    break
                 
         top1_idx = top5_indices[0]
         top1_prob = probs[top1_idx]

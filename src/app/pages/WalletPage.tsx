@@ -3,6 +3,7 @@ import { useApp } from '../../context/AppContext';
 import { walletService, WalletInfo } from '../../services/walletService';
 import { CreditCard, History, Building, Hash, User as UserIcon, CheckCircle, Clock } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { toast } from 'sonner';
 
 export default function WalletPage() {
   const { user } = useApp();
@@ -42,21 +43,21 @@ export default function WalletPage() {
     if (!user) return;
     try {
       await walletService.updateBankInfo(user.id, bankData);
-      alert('Cập nhật thông tin ngân hàng thành công!');
+      toast.success('Cập nhật thông tin ngân hàng thành công!');
       setIsEditingBank(false);
       fetchWallet();
     } catch (error) {
-      alert('Có lỗi xảy ra khi cập nhật.');
+      toast.error('Có lỗi xảy ra khi cập nhật.');
     }
   };
 
   const handleWithdraw = async () => {
     if (!walletInfo?.bankName || !walletInfo?.bankAccountNumber) {
-      alert('Vui lòng cập nhật thông tin ngân hàng trước khi rút tiền!');
+      toast.warning('Vui lòng cập nhật thông tin ngân hàng trước khi rút tiền!');
       return;
     }
     if (walletInfo.balance <= 0) {
-      alert('Số dư không đủ để rút!');
+      toast.warning('Số dư không đủ để rút!');
       return;
     }
 
@@ -64,17 +65,17 @@ export default function WalletPage() {
     if (!amount) return;
     const withdrawAmount = parseInt(amount);
     if (isNaN(withdrawAmount) || withdrawAmount <= 0 || withdrawAmount > walletInfo.balance) {
-      alert('Số tiền không hợp lệ!');
+      toast.error('Số tiền không hợp lệ!');
       return;
     }
 
     try {
       setWithdrawing(true);
       await walletService.withdraw(user!.id, withdrawAmount);
-      alert('Rút tiền thành công!');
+      toast.success('Rút tiền thành công!');
       fetchWallet();
     } catch (error: any) {
-      alert(error.response?.data || 'Có lỗi xảy ra khi rút tiền');
+      toast.error(error.response?.data || 'Có lỗi xảy ra khi rút tiền');
     } finally {
       setWithdrawing(false);
     }

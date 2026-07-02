@@ -4,6 +4,7 @@ import { adminService, ReportResponse, Voucher } from '../../services/adminServi
 import { Listing, User, Order } from '../../types';
 import { CONDITIONS } from '../../utils/constants';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import AdminOrdersTab from '../components/admin/AdminOrdersTab';
 import {
   Pagination,
@@ -66,6 +67,11 @@ export default function AdminPage() {
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
   const [loadingListing, setLoadingListing] = useState(false);
 
+  // Reject Modal State
+  const [rejectListingId, setRejectListingId] = useState<string | number | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [showRejectModal, setShowRejectModal] = useState(false);
+
   // Get adminId from localStorage
   const adminIdStr = localStorage.getItem('userId');
   const adminId = adminIdStr ? parseInt(adminIdStr, 10) : 1;
@@ -110,7 +116,7 @@ export default function AdminPage() {
       }
     } catch (error) {
       console.error('Error fetching data:', error);
-      alert('Có lỗi xảy ra khi tải dữ liệu');
+      toast.error('Có lỗi xảy ra khi tải dữ liệu');
     } finally {
       setLoading(false);
     }
@@ -160,25 +166,35 @@ export default function AdminPage() {
   const handleApprove = async (listingId: string | number) => {
     try {
       await adminService.approveListing(listingId, adminId);
-      alert('Tin đăng đã được duyệt!');
+      toast.success('Tin đăng đã được duyệt!');
       setPendingListings(prev => prev.filter(l => l.id !== String(listingId) && l.id !== listingId));
       if (activeTab === 'all_listings') fetchData();
     } catch (error) {
-      alert('Duyệt tin thất bại!');
+      toast.error('Duyệt tin thất bại!');
     }
   };
 
-  const handleReject = async (listingId: string | number) => {
-    const reason = prompt('Lý do từ chối:');
-    if (reason) {
-      try {
-        await adminService.rejectListing(listingId, adminId, reason);
-        alert('Tin đăng đã bị từ chối!');
-        setPendingListings(prev => prev.filter(l => l.id !== String(listingId) && l.id !== listingId));
-        if (activeTab === 'all_listings') fetchData();
-      } catch (error) {
-        alert('Từ chối tin thất bại!');
-      }
+  const startReject = (listingId: string | number) => {
+    setRejectListingId(listingId);
+    setRejectReason('');
+    setShowRejectModal(true);
+  };
+
+  const submitReject = async () => {
+    if (!rejectListingId) return;
+    if (!rejectReason.trim()) {
+      toast.warning('Vui lòng nhập lý do từ chối!');
+      return;
+    }
+
+    try {
+      await adminService.rejectListing(rejectListingId, adminId, rejectReason);
+      toast.success('Tin đăng đã bị từ chối!');
+      setPendingListings(prev => prev.filter(l => l.id !== String(rejectListingId) && l.id !== rejectListingId));
+      if (activeTab === 'all_listings') fetchData();
+      setShowRejectModal(false);
+    } catch (error) {
+      toast.error('Từ chối tin thất bại!');
     }
   };
 
@@ -186,10 +202,10 @@ export default function AdminPage() {
     if (window.confirm('Xác nhận báo cáo đúng và GỠ BỎ tin đăng này?')) {
       try {
         await adminService.resolveReport(reportId, adminId);
-        alert('Đã gỡ bài và xử lý báo cáo!');
+        toast.success('Đã gỡ bài và xử lý báo cáo!');
         setPendingReports(prev => prev.filter(r => r.id !== reportId));
       } catch (error) {
-        alert('Xử lý báo cáo thất bại!');
+        toast.error('Xử lý báo cáo thất bại!');
       }
     }
   };
@@ -198,10 +214,10 @@ export default function AdminPage() {
     if (window.confirm('Giữ nguyên bài viết nhưng gửi Cảnh cáo đến người dùng?')) {
       try {
         await adminService.warnUser(reportId, adminId);
-        alert('Đã gửi cảnh cáo thành công!');
+        toast.success('Đã gửi cảnh cáo thành công!');
         setPendingReports(prev => prev.filter(r => r.id !== reportId));
       } catch (error) {
-        alert('Gửi cảnh cáo thất bại!');
+        toast.error('Gửi cảnh cáo thất bại!');
       }
     }
   };
@@ -210,10 +226,10 @@ export default function AdminPage() {
     if (window.confirm('Xác nhận bỏ qua báo cáo này (báo cáo sai)?')) {
       try {
         await adminService.dismissReport(reportId, adminId);
-        alert('Đã bỏ qua báo cáo!');
+        toast.success('Đã bỏ qua báo cáo!');
         setPendingReports(prev => prev.filter(r => r.id !== reportId));
       } catch (error) {
-        alert('Bỏ qua báo cáo thất bại!');
+        toast.error('Bỏ qua báo cáo thất bại!');
       }
     }
   };
@@ -222,10 +238,10 @@ export default function AdminPage() {
     if (window.confirm('Bạn có chắc chắn muốn khóa tài khoản này?')) {
       try {
         await adminService.banUser(userId);
-        alert('Đã khóa tài khoản!');
+        toast.success('Đã khóa tài khoản!');
         fetchData(); // Refresh list
       } catch (error) {
-        alert('Khóa tài khoản thất bại!');
+        toast.error('Khóa tài khoản thất bại!');
       }
     }
   };
@@ -234,10 +250,10 @@ export default function AdminPage() {
     if (window.confirm('Bạn có chắc chắn muốn mở khóa tài khoản này?')) {
       try {
         await adminService.unbanUser(userId);
-        alert('Đã mở khóa tài khoản!');
+        toast.success('Đã mở khóa tài khoản!');
         fetchData(); // Refresh list
       } catch (error) {
-        alert('Mở khóa tài khoản thất bại!');
+        toast.error('Mở khóa tài khoản thất bại!');
       }
     }
   };
@@ -248,7 +264,7 @@ export default function AdminPage() {
       const detail = await adminService.getListingDetail(listingId);
       setSelectedListing(detail);
     } catch (error) {
-      alert('Không thể tải chi tiết tin đăng');
+      toast.error('Không thể tải chi tiết tin đăng');
     } finally {
       setLoadingListing(false);
     }
@@ -281,15 +297,15 @@ export default function AdminPage() {
     try {
       if (editingVoucher && editingVoucher.id) {
         await adminService.updateVoucher(editingVoucher.id, voucherForm as Voucher);
-        alert('Cập nhật mã giảm giá thành công!');
+        toast.success('Cập nhật mã giảm giá thành công!');
       } else {
         await adminService.createVoucher(voucherForm as Voucher);
-        alert('Thêm mã giảm giá thành công!');
+        toast.success('Thêm mã giảm giá thành công!');
       }
       setShowVoucherModal(false);
       fetchData();
     } catch (error) {
-      alert('Lưu mã giảm giá thất bại!');
+      toast.error('Lưu mã giảm giá thất bại!');
     }
   };
 
@@ -297,10 +313,10 @@ export default function AdminPage() {
     if (window.confirm('Bạn có chắc chắn muốn xoá mã giảm giá này?')) {
       try {
         await adminService.deleteVoucher(id);
-        alert('Xoá thành công!');
+        toast.success('Xoá thành công!');
         fetchData();
       } catch (error) {
-        alert('Xoá thất bại!');
+        toast.error('Xoá thất bại!');
       }
     }
   };
@@ -585,7 +601,7 @@ export default function AdminPage() {
                                 <Eye className="w-4 h-4" />
                               </button>
                               {listing.status === 'APPROVED' && (
-                                <button onClick={() => handleReject(listing.id)} className="p-2 bg-red-50 text-red-600 rounded hover:bg-red-100 transition-colors" title="Từ chối/Gỡ tin">
+                                <button onClick={() => startReject(listing.id)} className="p-2 bg-red-50 text-red-600 rounded hover:bg-red-100 transition-colors" title="Từ chối/Gỡ tin">
                                   <X className="w-4 h-4" />
                                 </button>
                               )}
@@ -648,7 +664,7 @@ export default function AdminPage() {
                                 <button onClick={() => handleApprove(listing.id)} className="flex items-center gap-2 px-5 py-2.5 bg-green-600 text-white rounded-xl hover:bg-green-700 transition-colors font-medium">
                                   <Check className="w-5 h-5" /> Duyệt tin
                                 </button>
-                                <button onClick={() => handleReject(listing.id)} className="flex items-center gap-2 px-5 py-2.5 bg-red-50 text-red-600 rounded-xl hover:bg-red-100 transition-colors font-medium">
+                                <button onClick={() => startReject(listing.id)} className="flex items-center gap-2 px-5 py-2.5 bg-red-50 text-red-600 rounded-xl hover:bg-red-100 transition-colors font-medium">
                                   <X className="w-5 h-5" /> Từ chối
                                 </button>
                                 <button onClick={() => openListingDetail(listing.id)} className="flex items-center gap-2 px-5 py-2.5 border border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 transition-colors font-medium ml-auto">
@@ -809,9 +825,9 @@ export default function AdminPage() {
                                   if (window.confirm('Xác nhận DUYỆT giao dịch này?')) {
                                     try {
                                       await adminService.approveWalletTransaction(tx.id);
-                                      alert('Duyệt thành công!');
+                                      toast.success('Duyệt thành công!');
                                       fetchData();
-                                    } catch (e) { alert('Duyệt thất bại!'); }
+                                    } catch (e) { toast.error('Duyệt thất bại!'); }
                                   }
                                 }} 
                                 className="px-3 py-1 bg-green-50 text-green-600 hover:bg-green-100 font-medium rounded transition-colors text-sm">
@@ -822,9 +838,9 @@ export default function AdminPage() {
                                   if (window.confirm('Xác nhận TỪ CHỐI giao dịch này?')) {
                                     try {
                                       await adminService.rejectWalletTransaction(tx.id);
-                                      alert('Từ chối thành công!');
+                                      toast.success('Từ chối thành công!');
                                       fetchData();
-                                    } catch (e) { alert('Từ chối thất bại!'); }
+                                    } catch (e) { toast.error('Từ chối thất bại!'); }
                                   }
                                 }} 
                                 className="px-3 py-1 bg-red-50 text-red-600 hover:bg-red-100 font-medium rounded transition-colors text-sm">
@@ -1036,6 +1052,48 @@ export default function AdminPage() {
             <div className="p-6 border-t border-gray-100 flex justify-end gap-3 rounded-b-3xl">
               <button onClick={() => setShowVoucherModal(false)} className="px-5 py-2 text-gray-600 bg-gray-100 rounded-xl hover:bg-gray-200 transition-colors font-medium">Hủy</button>
               <button onClick={handleSaveVoucher} className="px-5 py-2 text-white bg-blue-600 rounded-xl hover:bg-blue-700 transition-colors font-medium">Lưu Voucher</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reject Listing Modal */}
+      {showRejectModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md flex flex-col p-6 animate-scale-in">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-150 mb-4">
+              <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                <AlertTriangle className="w-5 h-5 text-red-500" />
+                Lý do từ chối đăng tin
+              </h3>
+              <button 
+                onClick={() => setShowRejectModal(false)}
+                className="p-1.5 hover:bg-gray-100 rounded-full transition-colors"
+              >
+                <CloseIcon className="w-5 h-5 text-gray-500" />
+              </button>
+            </div>
+            
+            <textarea
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="Nhập lý do từ chối để gửi thông báo tới người đăng tin..."
+              className="w-full min-h-[120px] p-3 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition-all font-medium mb-5"
+            />
+            
+            <div className="flex justify-end gap-3">
+              <button 
+                onClick={() => setShowRejectModal(false)}
+                className="px-4 py-2 text-sm font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors"
+              >
+                Hủy
+              </button>
+              <button 
+                onClick={submitReject}
+                className="px-4 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-xl shadow-sm transition-colors"
+              >
+                Xác nhận từ chối
+              </button>
             </div>
           </div>
         </div>
