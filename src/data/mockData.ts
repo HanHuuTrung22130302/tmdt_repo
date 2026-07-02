@@ -9,6 +9,7 @@ export const mockUsers: User[] = [
     avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=admin',
     address: 'Hà Nội',
     role: 'admin',
+    active: true,
     createdAt: new Date('2024-01-01')
   },
   {
@@ -19,6 +20,7 @@ export const mockUsers: User[] = [
     avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=user1',
     address: 'TP. Hồ Chí Minh',
     role: 'user',
+    active: true,
     createdAt: new Date('2024-02-15')
   },
   {
@@ -29,6 +31,7 @@ export const mockUsers: User[] = [
     avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=user2',
     address: 'Đà Nẵng',
     role: 'user',
+    active: true,
     createdAt: new Date('2024-03-20')
   },
   {
@@ -39,6 +42,7 @@ export const mockUsers: User[] = [
     avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=user3',
     address: 'Hà Nội',
     role: 'user',
+    active: true,
     createdAt: new Date('2024-04-10')
   }
 ];

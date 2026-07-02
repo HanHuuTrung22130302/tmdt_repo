@@ -21,6 +21,7 @@ public class ListingReport {
     // Tin bị báo cáo
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "listing_id", nullable = false)
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private Listing listing;
 
     // Người báo cáo

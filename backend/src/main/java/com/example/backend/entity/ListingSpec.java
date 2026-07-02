@@ -21,6 +21,7 @@ public class ListingSpec {
     // Mỗi tin đăng chỉ có một bộ thông số
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "listing_id", nullable = false, unique = true)
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private Listing listing;
 
     @Column(length = 150)
