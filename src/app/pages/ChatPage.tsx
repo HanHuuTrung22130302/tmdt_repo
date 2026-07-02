@@ -115,7 +115,6 @@ export default function ChatPage() {
     }
   };
 
-  // =========================
   // CREATE ROOM
   // =========================
   useEffect(() => {
@@ -150,12 +149,10 @@ export default function ChatPage() {
     }
   };
 
-  // =========================
   // LOAD ROOMS
   // =========================
   const loadRooms = async () => {
     if (!user?.id) return;
-
     try {
       const response = await axios.get(`http://localhost:8080/api/chat/rooms/${user.id}`);
       setRooms(response.data);
@@ -243,7 +240,6 @@ export default function ChatPage() {
     };
   }, [roomId]);
 
-  // =========================
   // SEND MESSAGE
   // =========================
   const handleSendMessage = () => {
