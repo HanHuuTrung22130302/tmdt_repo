@@ -36,6 +36,7 @@ public class ListingService {
     private final CloudinaryService cloudinaryService;
     private final NotificationRepository notificationRepository;
     private final OllamaService ollamaService;
+    private final AiService aiService;
 
     @Transactional
     public ListingResponse createListing(ListingCreateRequest request) throws IOException {
@@ -118,6 +119,11 @@ public class ListingService {
                         listingRepository.save(lst);
                     } catch (Exception e) {
                         System.err.println("Lỗi gọi Ollama trong background: " + e.getMessage());
+                    }
+                    try {
+                        aiService.verifyListing(lst);
+                    } catch (Exception e) {
+                        System.err.println("Lỗi gọi verifyListing trong background: " + e.getMessage());
                     }
                 });
             } catch (Exception e) {

@@ -41,7 +41,7 @@ public class GoogleOAuthService {
 
     private ResponseEntity<?> processGoogleAuthentication(GoogleLoginRequest request, boolean isRegister) {
         try {
-            log.info("Processing Google authentication for mode: {}", isRegister ? "register" : "login");
+            log.info("Processing Google authentication. Mode hint: {}", isRegister ? "register" : "login");
 
             GoogleTokenInfo googleUser = verifyGoogleToken(request.getToken());
 
@@ -56,21 +56,6 @@ public class GoogleOAuthService {
             log.info("Google token verified for email: {}", googleUser.getEmail());
 
             var existingUser = userRepository.findByEmail(googleUser.getEmail());
-
-            if (isRegister && existingUser.isPresent()) {
-                return ResponseEntity.badRequest().body(GoogleLoginResponse.builder()
-                        .message("Google account already exists. Please log in instead.")
-                        .success(false)
-                        .build());
-            }
-
-            if (!isRegister && existingUser.isEmpty()) {
-                return ResponseEntity.badRequest().body(GoogleLoginResponse.builder()
-                        .message("Google account not found. Please register first.")
-                        .success(false)
-                        .build());
-            }
-
             User user;
             boolean isNewUser = false;
 
@@ -79,6 +64,9 @@ public class GoogleOAuthService {
                 user.setGoogleId(googleUser.getSub());
                 user.setLoginProvider("google");
                 user.setLastLoginAt(LocalDateTime.now());
+                if (googleUser.getPicture() != null && !googleUser.getPicture().isEmpty()) {
+                    user.setAvatar(googleUser.getPicture());
+                }
                 log.info("Updating existing user: {}", user.getEmail());
             } else {
                 user = User.builder()
@@ -105,7 +93,7 @@ public class GoogleOAuthService {
                     .email(savedUser.getEmail())
                     .avatar(savedUser.getAvatar())
                     .jwtToken(jwtToken)
-                    .message(isRegister ? "Google registration successful" : "Google login successful")
+                    .message(isNewUser ? "Google registration successful" : "Google login successful")
                     .success(true)
                     .isNewUser(isNewUser)
                     .build());

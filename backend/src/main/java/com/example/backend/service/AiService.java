@@ -175,8 +175,11 @@ public class AiService {
      * Gửi tin đăng sang Flask AI service để kiểm tra lừa đảo/spam.
      */
     @org.springframework.transaction.annotation.Transactional
-    public void verifyListing(Listing listing) {
-        if (listing == null) return;
+    public void verifyListing(Listing detachedListing) {
+        if (detachedListing == null || detachedListing.getId() == null) return;
+
+        Listing listing = listingRepository.findById(detachedListing.getId())
+                .orElse(detachedListing);
 
         List<Listing> comparables = listingRepository.findAll().stream()
                 .filter(l -> l.getStatus() == ListingStatus.APPROVED)

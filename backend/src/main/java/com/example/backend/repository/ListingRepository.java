@@ -21,7 +21,7 @@ public interface ListingRepository extends JpaRepository<Listing, Long>, JpaSpec
 
     Page<Listing> findBySellerId(Long sellerId, Pageable pageable);
 
-    @Query("SELECT l FROM Listing l LEFT JOIN FETCH l.brand LEFT JOIN FETCH l.category LEFT JOIN FETCH l.spec WHERE l.id = :id")
+    @Query("SELECT DISTINCT l FROM Listing l LEFT JOIN FETCH l.brand LEFT JOIN FETCH l.category LEFT JOIN FETCH l.spec LEFT JOIN FETCH l.images WHERE l.id = :id")
     Optional<Listing> findByIdWithDetails(@Param("id") Long id);
 
     long countByStatus(ListingStatus status);
