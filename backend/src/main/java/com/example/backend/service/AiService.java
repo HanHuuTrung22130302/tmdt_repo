@@ -253,7 +253,11 @@ public class AiService {
         private double price;
         private String brand;
         private String category;
+
+        @com.fasterxml.jackson.annotation.JsonProperty("comparable_prices")
         private List<Double> comparable_prices;
+
+        @com.fasterxml.jackson.annotation.JsonProperty("image_urls")
         private List<String> image_urls;
     }
 

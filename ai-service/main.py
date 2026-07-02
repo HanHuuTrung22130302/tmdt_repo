@@ -503,8 +503,8 @@ def verify_listing():
     price = float(req.get("price", 0))
     brand = req.get("brand", "").strip()
     category = req.get("category", "").strip()
-    comparable_prices = req.get("comparable_prices", [])
-    image_urls = req.get("image_urls", [])
+    comparable_prices = req.get("comparable_prices") or req.get("comparablePrices") or []
+    image_urls = req.get("image_urls") or req.get("imageUrls") or []
 
     suspicion_score = 0.0
     reasons = []
