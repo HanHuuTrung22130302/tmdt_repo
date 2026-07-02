@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Upload, X } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   CPU_TYPES,
   RAM_OPTIONS,
@@ -327,7 +328,7 @@ export default function CreateListingPage() {
         setProvinces(provinceData);
       } catch (error) {
         console.error(error);
-        alert('Có lỗi khi tải dữ liệu khởi tạo');
+        toast.error('Có lỗi khi tải dữ liệu khởi tạo');
       }
     };
     fetchInitialData();
@@ -404,13 +405,13 @@ export default function CreateListingPage() {
 
     const userId = localStorage.getItem('userId');
     if (!userId) {
-      alert('Bạn cần đăng nhập để thực hiện chức năng này!');
+      toast.warning('Bạn cần đăng nhập để thực hiện chức năng này!');
       navigate('/login');
       return;
     }
     
     if (imageFiles.length === 0) {
-      alert('Vui lòng tải lên ít nhất 1 hình ảnh sản phẩm!');
+      toast.warning('Vui lòng tải lên ít nhất 1 hình ảnh sản phẩm!');
       return;
     }
 
@@ -453,11 +454,11 @@ export default function CreateListingPage() {
 
       await listingService.createListing(data);
 
-      alert('Tin đăng đã được gửi và đang chờ duyệt!');
+      toast.success('Tin đăng đã được gửi và đang chờ duyệt!');
       navigate('/my-listings');
     } catch (error) {
       console.error(error);
-      alert('Đăng tin thất bại!');
+      toast.error('Đăng tin thất bại!');
     } finally {
       setIsSubmitting(false);
     }

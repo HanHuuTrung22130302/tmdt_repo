@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { Camera, Save, X, User, Phone, MapPin, Mail, AlertCircle, Lock } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { toast } from 'sonner';
 
 export default function EditProfilePage() {
   const { user, isAuthenticated } = useApp();
@@ -103,7 +104,7 @@ export default function EditProfilePage() {
         newPassword: '',
         confirmNewPassword: ''
       });
-      alert('Đổi mật khẩu thành công!');
+      toast.success('Đổi mật khẩu thành công!');
     } catch (err: any) {
       setPasswordErrors(prev => ({
         ...prev,
@@ -198,7 +199,7 @@ useEffect(() => {
         throw new Error(errorText || response.statusText);
       }
 
-      alert('Cập nhật hồ sơ thành công!');
+      toast.success('Cập nhật hồ sơ thành công!');
       
       // Chuyển hướng SPA chuẩn React Router. 
       // Khi sang trang Profile, hàm useEffect bên đó sẽ tự động fetch lại dữ liệu mới nhất.

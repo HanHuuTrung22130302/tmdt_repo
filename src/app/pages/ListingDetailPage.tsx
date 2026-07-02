@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router';
+import { toast } from 'sonner';
 import {
   Heart, MapPin, Eye, Phone, MessageSquare, Share2, Flag,
   ChevronLeft, ChevronRight, Zap, Scale, Calendar
@@ -99,7 +100,7 @@ export default function ListingDetailPage() {
 
   const handleChat = () => {
     if (!isAuthenticated) {
-      alert('Vui lòng đăng nhập để nhắn tin');
+      toast.warning('Vui lòng đăng nhập để nhắn tin');
       return;
     }
     navigate(
@@ -109,11 +110,11 @@ export default function ListingDetailPage() {
 
   const handleCompare = () => {
     if (!isAuthenticated) {
-      alert('Vui lòng đăng nhập để so sánh');
+      toast.warning('Vui lòng đăng nhập để so sánh');
       return;
     }
     addToCompare(listing.id);
-    alert('Đã thêm vào danh sách so sánh');
+    toast.success('Đã thêm vào danh sách so sánh');
   };
 
   const isOwnListing = !!(user && (
@@ -126,10 +127,10 @@ export default function ListingDetailPage() {
     if (!confirm('Bạn có chắc chắn muốn xóa tin đăng này?')) return;
     try {
       await listingService.deleteListing(listing.id, user.id);
-      alert('Xóa tin đăng thành công!');
+      toast.success('Xóa tin đăng thành công!');
       navigate('/my-listings');
     } catch (err: any) {
-      alert('Xóa tin đăng thất bại: ' + err.message);
+      toast.error('Xóa tin đăng thất bại: ' + err.message);
     }
   };
 
@@ -402,7 +403,7 @@ export default function ListingDetailPage() {
                     <button
                       onClick={() => {
                         if (!isAuthenticated) {
-                          alert('Vui lòng đăng nhập');
+                          toast.warning('Vui lòng đăng nhập');
                           return;
                         }
                         navigate(`/checkout/${listing.id}`);

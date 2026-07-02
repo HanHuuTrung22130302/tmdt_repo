@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, ReactNode, useEffect } from
 import { User, Listing, Conversation } from '../types';
 import { mockListings } from '../data/mockData';
 import { loginUser, getCurrentUser, logout as logoutService } from '../services/authService';
+import { toast } from 'sonner';
 
 interface AppContextType {
   // Auth
@@ -144,7 +145,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const addToCompare = (listingId: string) => {
     if (compareIds.length >= 4) {
-      alert('Chỉ có thể so sánh tối đa 4 sản phẩm');
+      toast.warning('Chỉ có thể so sánh tối đa 4 sản phẩm');
       return;
     }
     if (!compareIds.includes(listingId)) {

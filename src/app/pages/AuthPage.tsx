@@ -14,6 +14,7 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import GoogleSignInButton from '../components/ui/GoogleSignInButton';
+import { toast } from 'sonner';
 
 export default function AuthPage() {
   const navigate = useNavigate();
@@ -179,7 +180,7 @@ export default function AuthPage() {
         throw new Error(data.message || 'Mã xác thực không hợp lệ hoặc đã hết hạn!');
       }
 
-      alert('Đổi mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới.');
+      toast.success('Đổi mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới.');
       setShowForgotModal(false);
       // Reset form states
       setForgotStep(1);
@@ -211,7 +212,7 @@ export default function AuthPage() {
       const userData = await login(formData.email, formData.password);
 
       console.log('Đăng nhập thành công, user data:', userData);
-      alert('Đăng nhập thành công!');
+      toast.success('Đăng nhập thành công!');
 
       if (userData.role && userData.role.toUpperCase() === 'ADMIN' || userData.role === 'admin') {
         navigate('/admin'); // Tiến vào trang quản trị

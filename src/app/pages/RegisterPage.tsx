@@ -13,6 +13,7 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import { registerUser } from '../../services/authService';
 import GoogleSignInButton from '../components/ui/GoogleSignInButton';
+import { toast } from 'sonner';
 
 export default function RegisterPage() {
 
@@ -73,7 +74,7 @@ export default function RegisterPage() {
         password: formData.password
       });
 
-      alert(response);
+      toast.success(response.message || 'Đăng ký thành công!');
 
       navigate('/login');
 
