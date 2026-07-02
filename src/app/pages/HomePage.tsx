@@ -19,7 +19,7 @@ import React from 'react';
 import { useApp } from '../../context/AppContext';
 
 
-const PAGE_SIZE = 12;
+const PAGE_SIZE = 30;
 
 export default function HomePage() {
   const { user, isAuthenticated } = useApp();
@@ -302,11 +302,8 @@ export default function HomePage() {
               ))}
             </div>
 
-            {totalPages > 1 && (
-              <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-gray-500">
-                  Hiển thị {listings.length} trên {totalItems} kết quả
-                </p>
+            {totalPages >= 1 && (
+              <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-center">
                 <Pagination>
                   <PaginationPrevious
                     onClick={() => page > 0 && setPage(page - 1)}

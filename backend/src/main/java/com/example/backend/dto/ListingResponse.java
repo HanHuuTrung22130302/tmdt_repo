@@ -31,6 +31,14 @@ public class ListingResponse {
     private String ram;
     private String storage;
     private String condition;
+    private String gpu;
+    private String screen;
+    private String battery;
+    private String weight;
+    private String color;
+    private String warrantyInfo;
+    private String model;
+
 
     private SellerDto seller;
 
@@ -43,6 +51,8 @@ public class ListingResponse {
     private Double aiSuspicionScore;
     private String aiAnalysisReasons;
     private LocalDateTime createdAt;
+    private String aiDescription;
+
 
 
     @Getter
@@ -128,8 +138,16 @@ public class ListingResponse {
                 .ram(listing.getSpec() != null ? listing.getSpec().getRam() : null)
                 .storage(listing.getSpec() != null ? listing.getSpec().getStorage() : null)
                 .condition(listing.getSpec() != null ? listing.getSpec().getLaptopCondition() : null)
+                .gpu(listing.getSpec() != null ? listing.getSpec().getGpu() : null)
+                .screen(listing.getSpec() != null ? listing.getSpec().getScreen() : null)
+                .battery(listing.getSpec() != null ? listing.getSpec().getBattery() : null)
+                .weight(listing.getSpec() != null ? listing.getSpec().getWeight() : null)
+                .color(listing.getSpec() != null ? listing.getSpec().getColor() : null)
+                .warrantyInfo(listing.getSpec() != null ? listing.getSpec().getWarrantyInfo() : null)
+                .model(listing.getSpec() != null ? listing.getSpec().getModel() : null)
                 
                 .seller(sellerDto)
+
                 .viewsCount(listing.getViewsCount())
                 .isBoosted(listing.getIsBoosted())
                 .boostPackageName(boostPackageName)
@@ -139,7 +157,9 @@ public class ListingResponse {
                 .aiSuspicionScore(listing.getAiSuspicionScore())
                 .aiAnalysisReasons(listing.getAiAnalysisReasons())
                 .createdAt(listing.getCreatedAt())
+                .aiDescription(listing.getAiDescription())
                 .build();
+
 
     }
 

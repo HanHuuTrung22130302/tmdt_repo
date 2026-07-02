@@ -22,6 +22,9 @@ public class UserListingService {
     @Autowired
     private UserListingRepository userListingRepository;
 
+    @Autowired
+    private com.example.backend.repository.ListingRepository listingRepository;
+
     public Page<ListingResponse> getMyListings(Long userId, int page, int size) {
         // Tạo cấu hình phân trang
         Pageable pageable = PageRequest.of(page, size);
@@ -42,6 +45,10 @@ public class UserListingService {
     @Autowired
     private BrandRepository brandRepository; // Cần để lấy Brand khi sửa
 
+    @Autowired
+    private OllamaService ollamaService;
+
+
     // ==========================================
     // CHỨC NĂNG SỬA TIN
     // ==========================================
@@ -53,6 +60,12 @@ public class UserListingService {
         // Xác thực quyền sở hữu
         if (!listing.getSeller().getId().equals(request.getUserId())) {
             throw new RuntimeException("Bạn không có quyền sửa tin đăng này");
+        }
+
+        // Guard: prevent editing if sold or in escrow transaction
+        if (listing.getStatus() == com.example.backend.enums.ListingStatus.SOLD 
+                || listing.getStatus() == com.example.backend.enums.ListingStatus.HIDDEN) {
+            throw new RuntimeException("Không thể sửa tin đăng khi sản phẩm đã bán hoặc đang trong giao dịch");
         }
 
         // 1. Cập nhật thông tin cơ bản
@@ -80,8 +93,12 @@ public class UserListingService {
             spec.setGpu(request.getGpu());
             spec.setScreen(request.getScreen());
             spec.setLaptopCondition(request.getLaptopCondition());
-            // Cập nhật thêm battery, weight, color, warrantyInfo nếu cần...
+            spec.setBattery(request.getBattery());
+            spec.setWeight(request.getWeight());
+            spec.setColor(request.getColor());
+            spec.setWarrantyInfo(request.getWarrantyInfo());
         }
+
 
         // 3. Xử lý Hình ảnh
         // Xóa những ảnh cũ KHÔNG nằm trong danh sách retainedImages
@@ -103,12 +120,37 @@ public class UserListingService {
             }
         }
 
-        // 4. Đặt lại trạng thái chờ duyệt (Tùy logic của bạn, thường sửa tin xong phải duyệt lại)
-        // listing.setStatus(ListingStatus.PENDING_APPROVAL);
+        // Reset status to PENDING_APPROVAL and clear rejection reason so it goes back to admin approval queue
+        listing.setStatus(com.example.backend.enums.ListingStatus.PENDING_APPROVAL);
+        listing.setRejectionReason(null);
 
         Listing updatedListing = userListingRepository.save(listing);
+
+        // Regenerate AI Review on update asynchronously in background
+        final Long targetListingId = updatedListing.getId();
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try {
+                // Sleep for 1 second to ensure the main transaction commits the listing first
+                Thread.sleep(1000);
+                listingRepository.findByIdWithDetails(targetListingId).ifPresent(lst -> {
+                    try {
+                        String aiReview = ollamaService.generateReview(lst);
+                        lst.setAiDescription(aiReview);
+
+                        listingRepository.save(lst);
+                    } catch (Exception e) {
+                        System.err.println("Lỗi gọi Ollama trong background khi sửa tin: " + e.getMessage());
+                    }
+                });
+            } catch (Exception e) {
+                System.err.println("Lỗi khi tái sinh đánh giá AI chạy ngầm: " + e.getMessage());
+            }
+        });
+
         return ListingResponse.fromEntity(updatedListing);
     }
+
+
 
     // ==========================================
     // CHỨC NĂNG XÓA TIN

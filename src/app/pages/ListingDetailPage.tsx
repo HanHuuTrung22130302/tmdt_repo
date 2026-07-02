@@ -223,66 +223,151 @@ export default function ListingDetailPage() {
                 <p className="text-gray-600">Có thể thương lượng</p>
               </div>
 
-              {/* Các thông số Cấu hình */}
-              <div className="grid grid-cols-2 gap-4 mb-6">
-                <div className="p-4 bg-gray-50 rounded-lg">
-                  <div className="text-sm text-gray-600 mb-1">Hãng</div>
-                  <div className="font-semibold text-gray-900">{listing.brandName || 'Không rõ'}</div>
+              {/* Địa điểm */}
+              <div className="flex items-center gap-2 text-sm text-gray-600 bg-gray-50 p-3.5 rounded-xl mb-6 border border-gray-100">
+                <MapPin className="w-5 h-5 text-blue-600 flex-shrink-0" />
+                <div>
+                  <span className="font-semibold text-gray-900 block text-xs uppercase tracking-wider text-gray-400">Khu vực bán lẻ</span>
+                  <span className="font-medium text-gray-800">{listing.location || 'Không rõ'}</span>
                 </div>
-                <div className="p-4 bg-gray-50 rounded-lg">
-                  <div className="text-sm text-gray-600 mb-1">CPU</div>
-                  <div className="font-semibold text-gray-900">{listing.cpu || 'Không rõ'}</div>
-                </div>
-                <div className="p-4 bg-gray-50 rounded-lg">
-                  <div className="text-sm text-gray-600 mb-1">RAM</div>
-                  <div className="font-semibold text-gray-900">{listing.ram || 'Không rõ'}</div>
-                </div>
-                <div className="p-4 bg-gray-50 rounded-lg">
-                  <div className="text-sm text-gray-600 mb-1">Ổ cứng</div>
-                  <div className="font-semibold text-gray-900">{listing.storage || 'Không rõ'}</div>
-                </div>
-                <div className="p-4 bg-gray-50 rounded-lg">
-                  <div className="text-sm text-gray-600 mb-1">Địa điểm</div>
-                  <div className="font-semibold text-gray-900 flex items-center gap-1">
-                    <MapPin className="w-4 h-4" />
-                    {listing.location || 'Không rõ'}
+              </div>
+
+              {/* Các thông số Kỹ thuật chi tiết */}
+              <div className="mb-8 bg-gray-50/50 rounded-2xl p-5 border border-gray-100">
+                <h2 className="text-base font-bold text-gray-900 mb-4 pb-2 border-b border-gray-200/80 flex items-center gap-2">
+                  <span className="w-1.5 h-5 bg-blue-600 rounded-full"></span>
+                  Thông số kỹ thuật chi tiết
+                </h2>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3.5 text-sm">
+                  <div className="flex justify-between items-center py-2 border-b border-gray-200/40">
+                    <span className="text-gray-500 font-medium">Hãng sản xuất</span>
+                    <span className="font-bold text-gray-800">{listing.brandName || 'N/A'}</span>
+                  </div>
+                  <div className="flex justify-between items-center py-2 border-b border-gray-200/40">
+                    <span className="text-gray-500 font-medium">Dòng máy (Model)</span>
+                    <span className="font-bold text-gray-800">{listing.model || 'N/A'}</span>
+                  </div>
+                  <div className="flex justify-between items-center py-2 border-b border-gray-200/40">
+                    <span className="text-gray-500 font-medium">Bộ vi xử lý (CPU)</span>
+                    <span className="font-bold text-gray-800">{listing.cpu || 'N/A'}</span>
+                  </div>
+                  <div className="flex justify-between items-center py-2 border-b border-gray-200/40">
+                    <span className="text-gray-500 font-medium">Dung lượng RAM</span>
+                    <span className="font-bold text-gray-800">{listing.ram || 'N/A'}</span>
+                  </div>
+                  <div className="flex justify-between items-center py-2 border-b border-gray-200/40">
+                    <span className="text-gray-500 font-medium">Dung lượng ổ cứng</span>
+                    <span className="font-bold text-gray-800">{listing.storage || 'N/A'}</span>
+                  </div>
+                  <div className="flex justify-between items-center py-2 border-b border-gray-200/40">
+                    <span className="text-gray-500 font-medium">Card đồ họa (GPU)</span>
+                    <span className="font-bold text-gray-800">{listing.gpu || 'N/A'}</span>
+                  </div>
+                  <div className="flex justify-between items-center py-2 border-b border-gray-200/40">
+                    <span className="text-gray-500 font-medium">Kích thước màn hình</span>
+                    <span className="font-bold text-gray-800">{listing.screen || 'N/A'}</span>
+                  </div>
+                  <div className="flex justify-between items-center py-2 border-b border-gray-200/40">
+                    <span className="text-gray-500 font-medium">Dung lượng Pin</span>
+                    <span className="font-bold text-gray-800">{listing.battery || 'N/A'}</span>
+                  </div>
+                  <div className="flex justify-between items-center py-2 border-b border-gray-200/40">
+                    <span className="text-gray-500 font-medium">Trọng lượng (kg)</span>
+                    <span className="font-bold text-gray-800">{listing.weight || 'N/A'}</span>
+                  </div>
+                  <div className="flex justify-between items-center py-2 border-b border-gray-200/40">
+                    <span className="text-gray-500 font-medium">Màu sắc</span>
+                    <span className="font-bold text-gray-800">{listing.color || 'N/A'}</span>
+                  </div>
+                  <div className="flex justify-between items-center py-2 border-b border-gray-200/40">
+                    <span className="text-gray-500 font-medium">Tình trạng máy</span>
+                    <span className={`font-bold ${conditionInfo?.color || 'text-gray-800'}`}>
+                      {conditionInfo?.label || listing.condition || 'N/A'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center py-2 border-b border-gray-200/40">
+                    <span className="text-gray-500 font-medium">Thời hạn bảo hành</span>
+                    <span className="font-bold text-blue-600">{listing.warrantyInfo || 'Hết bảo hành'}</span>
                   </div>
                 </div>
               </div>
 
-              <div>
-                <h2 className="font-semibold text-gray-900 mb-3">Mô tả chi tiết</h2>
-                <p className="text-gray-700 whitespace-pre-line">{listing.description}</p>
+              {/* Mô tả chi tiết */}
+              <div className="space-y-3">
+                <h2 className="text-base font-bold text-gray-900 pb-2 border-b border-gray-100 flex items-center gap-2">
+                  <span className="w-1.5 h-5 bg-blue-600 rounded-full"></span>
+                  Mô tả chi tiết bài đăng
+                </h2>
+                <p className="text-gray-700 whitespace-pre-line text-sm sm:text-base leading-relaxed leading-7 pl-1">
+                  {listing.description}
+                </p>
               </div>
             </div>
-          </div>
 
-          {/* Cột phải: Thông tin Người Bán */}
-          <div className="lg:col-span-1">
-            <div className="sticky top-24 space-y-4">
-              <div className="bg-white rounded-lg shadow-sm p-6">
-                <h3 className="font-semibold text-gray-900 mb-4">Thông tin người bán</h3>
-                <div className="flex items-center gap-3 mb-4">
-                  <img
-                    src={listing.seller?.avatar || 'https://ui-avatars.com/api/?name=' + (listing.seller?.fullName || 'User')}
-                    alt={listing.seller?.fullName}
-                    className="w-12 h-12 rounded-full"
-                  />
-                  <div>
-                    <div className="font-semibold text-gray-900">{listing.seller?.fullName || 'Thành viên Ẩn danh'}</div>
-                  </div>
+            {/* Đánh giá từ AI (Đặt ở card riêng biệt) */}
+            {listing.aiDescription && (
+              <div className="bg-gradient-to-br from-blue-50/30 via-indigo-50/10 to-white border border-blue-100 rounded-lg shadow-sm p-6 space-y-4">
+                <h2 className="text-base font-bold text-gray-900 pb-2 border-b border-blue-100 flex items-center gap-2">
+                  <span className="flex items-center justify-center w-6.5 h-6.5 rounded-lg bg-blue-100 text-blue-600 text-sm">🤖</span>
+                  <span>Đánh giá chi tiết từ AI (Phân tích tự động)</span>
+                </h2>
+                <div className="text-gray-700 whitespace-pre-line text-sm sm:text-base leading-relaxed leading-7 pl-1 font-medium">
+                  {listing.aiDescription}
                 </div>
-
-                <div className="space-y-2 mb-4 text-sm text-gray-700">
-                  <div className="flex items-center gap-2">
-                    <Phone className="w-4 h-4 text-gray-400" />
-                    <span>{listing.contactPhone || 'Không công khai'}</span>
-                  </div>
+                <div className="text-[10px] text-gray-400 font-semibold text-right pt-2 border-t border-blue-100/50">
+                  * Nội dung đánh giá được tự động tạo bởi mô hình ngôn ngữ lớn Qwen qua Ollama dựa trên thông số máy.
                 </div>
               </div>
+            )}
+          </div>
 
-              <div className="bg-white rounded-lg shadow-sm p-6 space-y-3">
+
+
+
+          {/* Cột phải: Thông tin Người Bán & Giao dịch */}
+          <div className="lg:col-span-1">
+            <div className="sticky top-24 space-y-4">
+              
+              {/* Card Người Bán */}
+              <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-5">
+                <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+                  <h3 className="font-bold text-gray-900 text-xs uppercase tracking-wider text-gray-400">Người đăng tin</h3>
+                  <span className="flex items-center gap-1 text-[10px] bg-green-50 text-green-700 font-bold px-2 py-0.5 rounded-full border border-green-200">
+                    <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
+                    Đang hoạt động
+                  </span>
+                </div>
+                
+                <div className="flex items-center gap-4">
+                  <img
+                    src={listing.seller?.avatar || 'https://ui-avatars.com/api/?name=' + (listing.seller?.fullName || 'User') + '&background=0D8ABC&color=fff'}
+                    alt={listing.seller?.fullName}
+                    className="w-14 h-14 rounded-full border border-gray-200 object-cover"
+                  />
+                  <div>
+                    <div className="font-bold text-gray-900 text-base">{listing.seller?.fullName || 'Thành viên Ẩn danh'}</div>
+                    <span className="inline-block text-[10px] text-gray-400 mt-0.5 bg-gray-50 border px-2 py-0.5 rounded-md font-semibold">Cá nhân</span>
+                  </div>
+                </div>
+
+                {listing.contactPhone && (
+                  <div className="pt-2">
+                    <a
+                      href={`tel:${listing.contactPhone}`}
+                      className="w-full flex items-center justify-center gap-2.5 px-4 py-3 bg-green-50 hover:bg-green-100 text-green-700 font-bold rounded-xl border border-green-200 transition-colors text-center text-sm"
+                    >
+                      <Phone className="w-4 h-4 text-green-600" />
+                      <span>{listing.contactPhone}</span>
+                    </a>
+                  </div>
+                )}
+              </div>
+
+
+              <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-4">
                 {isOwnListing ? (
+
                   <>
                     <div className="p-3 bg-blue-50 text-blue-800 text-sm rounded-lg mb-2 font-medium text-center">
                       Tin đăng của bạn

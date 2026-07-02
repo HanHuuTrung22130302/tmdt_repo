@@ -15,9 +15,14 @@ public interface ListingRepository extends JpaRepository<Listing, Long>, JpaSpec
 
     Page<Listing> findByStatus(ListingStatus status, Pageable pageable);
 
+    Page<Listing> findByTitleContainingIgnoreCase(String title, Pageable pageable);
+
     Optional<Listing> findByIdAndStatus(Long id, ListingStatus status);
 
     Page<Listing> findBySellerId(Long sellerId, Pageable pageable);
+
+    @Query("SELECT l FROM Listing l LEFT JOIN FETCH l.brand LEFT JOIN FETCH l.category LEFT JOIN FETCH l.spec WHERE l.id = :id")
+    Optional<Listing> findByIdWithDetails(@Param("id") Long id);
 
     long countByStatus(ListingStatus status);
 
@@ -27,4 +32,4 @@ public interface ListingRepository extends JpaRepository<Listing, Long>, JpaSpec
             @Param("isBoosted") Boolean isBoosted,
             @Param("createdAt") java.time.LocalDateTime createdAt
     );
-}
+}
