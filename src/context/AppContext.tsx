@@ -107,6 +107,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           phone: (response as any).phone || '',
           address: (response as any).address || '',
           role: userRole,
+          active: (response as any).active ?? true,
           avatar: (response as any).avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${response.email}`,
           createdAt: new Date(),
         };

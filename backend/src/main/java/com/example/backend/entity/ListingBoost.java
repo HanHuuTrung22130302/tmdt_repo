@@ -22,6 +22,7 @@ public class ListingBoost {
     // Tin được đẩy
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "listing_id", nullable = false)
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private Listing listing;
 
     // Người mua gói đẩy tin

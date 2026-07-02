@@ -222,7 +222,7 @@ export default function ChatPage() {
           setMessages((prev) => [...prev, newMessage]);
 
           // Clear read status locally if message is for the current room
-          if (Number(newMessage.sender?.id) !== Number(user?.id)) {
+          if (user?.id && Number(newMessage.sender?.id) !== Number(user.id)) {
             axios.post(`http://localhost:8080/api/chat/${roomId}/read?userId=${user.id}`)
               .then(() => refreshUnreadCount());
           }

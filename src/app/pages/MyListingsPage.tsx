@@ -31,6 +31,7 @@ type ListingResponse = {
   boostPackageName?: string;
   orderStatus?: string;
   activeOrderId?: number;
+  rejectionReason?: string;
 };
 
 export default function MyListingsPage() {

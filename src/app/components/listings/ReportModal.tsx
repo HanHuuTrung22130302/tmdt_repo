@@ -9,7 +9,7 @@ import { useApp } from '../../../context/AppContext';
 interface ReportModalProps {
   isOpen: boolean;
   onClose: () => void;
-  listingId: number;
+  listingId: string | number;
 }
 
 const REPORT_REASONS = [

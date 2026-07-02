@@ -34,7 +34,7 @@ export interface Listing {
   contactPhone: string;
   thumbnailUrl?: string;
   images: string[];
-  status: 'pending' | 'approved' | 'rejected' | 'sold' | 'available';
+  status: 'pending' | 'approved' | 'rejected' | 'sold' | 'available' | 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED' | 'HIDDEN' | 'SOLD' | 'EXPIRED';
   viewsCount: number;
   isBoosted: boolean;
   boostPackageName?: string;
@@ -44,6 +44,7 @@ export interface Listing {
   isSuspiciousAi?: boolean;
   aiSuspicionScore?: number;
   aiAnalysisReasons?: string;
+  rejectionReason?: string;
   createdAt: Date;
   updatedAt: Date;
   aiDescription?: string;

@@ -20,6 +20,7 @@ public class ListingImage {
     // Tin đăng chứa ảnh này
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "listing_id", nullable = false)
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private Listing listing;
 
     @Column(name = "image_url", nullable = false, columnDefinition = "TEXT")
