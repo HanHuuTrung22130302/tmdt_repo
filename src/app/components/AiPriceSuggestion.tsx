@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { Sparkles, TrendingUp, AlertCircle, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
 
 interface PriceSuggestResult {
@@ -48,9 +48,9 @@ function getConditionLabel(value: number): string {
 }
 
 function getConfidenceColor(confidence: string | null) {
-  if (confidence === 'high') return { bg: '#dcfce7', text: '#166534', border: '#86efac' };
-  if (confidence === 'medium') return { bg: '#fef9c3', text: '#854d0e', border: '#fde047' };
-  return { bg: '#fee2e2', text: '#991b1b', border: '#fca5a5' };
+  if (confidence === 'high') return { bg: '#f0fdf4', text: '#15803d', border: '#bbf7d0' };
+  if (confidence === 'medium') return { bg: '#fefce8', text: '#a16207', border: '#fef08a' };
+  return { bg: '#fef2f2', text: '#b91c1c', border: '#fecaca' };
 }
 
 function formatVND(value: number | null): string {
@@ -100,61 +100,39 @@ export default function AiPriceSuggestion({
       setResult(data);
       setIsExpanded(true);
     } catch (err) {
-      setError('Không thể kết nối đến AI. Vui lòng thử lại.');
+      setError('Không thể kết nối đến AI định giá. Vui lòng thử lại.');
     } finally {
       setIsLoading(false);
     }
   };
 
   const confidenceColors = result ? getConfidenceColor(result.confidence) : null;
-  const sliderGradient = `linear-gradient(to right, #ef4444 0%, #f59e0b 50%, #22c55e 100%)`;
+  const sliderGradient = `linear-gradient(to right, #f87171 0%, #fbbf24 50%, #34d399 100%)`;
 
   return (
-    <div style={{
-      background: 'linear-gradient(135deg, #0f0c29, #302b63, #24243e)',
-      borderRadius: '16px',
-      padding: '20px',
-      border: '1px solid rgba(139, 92, 246, 0.4)',
-      boxShadow: '0 0 30px rgba(139, 92, 246, 0.15)',
-      marginTop: '8px'
-    }}>
+    <div className="bg-gradient-to-br from-white via-slate-50/50 to-blue-50/10 border border-purple-100/80 rounded-2xl p-5 shadow-lg shadow-purple-500/5 mt-2 transition-all">
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-        <div style={{
-          background: 'linear-gradient(135deg, #7c3aed, #4f46e5)',
-          borderRadius: '10px',
-          padding: '8px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center'
-        }}>
-          <Sparkles size={18} color="#fff" />
+      <div className="flex items-center gap-3 mb-4">
+        <div className="bg-gradient-to-r from-blue-600 to-indigo-600 rounded-xl p-2 flex items-center justify-center shadow-sm shadow-blue-500/20">
+          <Sparkles className="w-5 h-5 text-white animate-pulse" />
         </div>
         <div>
-          <h3 style={{ color: '#fff', fontWeight: 700, fontSize: '15px', margin: 0 }}>
+          <h3 className="text-slate-800 font-bold text-sm leading-tight">
             AI Định Giá Thông Minh
           </h3>
-          <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', margin: 0 }}>
-            Gợi ý giá dựa trên thị trường thực tế
+          <p className="text-slate-400 text-[11px] font-medium leading-none mt-0.5">
+            Phân tích tự động dựa trên thị trường thực tế
           </p>
         </div>
       </div>
 
       {/* Condition Slider */}
-      <div style={{ marginBottom: '16px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-          <label style={{ color: 'rgba(255,255,255,0.8)', fontSize: '13px', fontWeight: 600 }}>
-            Tình trạng máy
+      <div className="mb-4">
+        <div className="flex justify-between items-center mb-2">
+          <label className="text-slate-700 text-xs font-bold uppercase tracking-wider">
+            Tình trạng máy hiện tại
           </label>
-          <span style={{
-            background: 'rgba(139, 92, 246, 0.3)',
-            color: '#c4b5fd',
-            fontWeight: 700,
-            fontSize: '14px',
-            padding: '2px 10px',
-            borderRadius: '20px',
-            border: '1px solid rgba(139, 92, 246, 0.5)'
-          }}>
+          <span className="bg-blue-50/80 text-blue-600 font-extrabold text-xs px-2.5 py-1 rounded-full border border-blue-100">
             {conditionPercent}%
           </span>
         </div>
@@ -166,301 +144,188 @@ export default function AiPriceSuggestion({
           step={5}
           value={conditionPercent}
           onChange={(e) => setConditionPercent(Number(e.target.value))}
+          className="w-full h-1.5 rounded-lg cursor-pointer outline-none appearance-none"
           style={{
-            width: '100%',
-            height: '6px',
-            appearance: 'none',
             background: sliderGradient,
-            borderRadius: '3px',
-            cursor: 'pointer',
-            outline: 'none'
           }}
           id="condition-slider"
         />
 
-        <div style={{
-          marginTop: '8px',
-          background: 'rgba(255,255,255,0.05)',
-          borderRadius: '8px',
-          padding: '8px 12px',
-          border: '1px solid rgba(255,255,255,0.1)'
-        }}>
-          <span style={{ color: '#e2e8f0', fontSize: '13px' }}>
+        <div className="mt-2.5 bg-white border border-slate-100 rounded-xl p-2.5 px-3.5 flex items-center gap-2 shadow-3xs">
+          <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
+          <span className="text-slate-600 text-[13px] font-semibold">
             {getConditionLabel(conditionPercent)}
           </span>
         </div>
 
         {/* Scale marks */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '4px' }}>
+        <div className="flex justify-between mt-1.5 px-0.5">
           {['0%', '25%', '50%', '75%', '100%'].map(label => (
-            <span key={label} style={{ color: 'rgba(255,255,255,0.3)', fontSize: '10px' }}>{label}</span>
+            <span key={label} className="text-slate-400 text-[9px] font-medium">{label}</span>
           ))}
         </div>
       </div>
 
-      {/* Context info */}
+      {/* Selected Specs Context Preview */}
       {(brand || category || cpu) && (
-        <div style={{
-          background: 'rgba(255,255,255,0.04)',
-          borderRadius: '8px',
-          padding: '8px 12px',
-          marginBottom: '12px',
-          border: '1px solid rgba(255,255,255,0.08)',
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: '6px'
-        }}>
-          {brand && <span style={tagStyle}>{brand}</span>}
-          {category && <span style={tagStyle}>{category}</span>}
-          {cpu && <span style={tagStyle}>{cpu}</span>}
-          {ram && <span style={tagStyle}>{ram}</span>}
-          {storage && <span style={tagStyle}>{storage}</span>}
+        <div className="bg-slate-50/50 border border-slate-100 rounded-xl p-2.5 mb-4 flex flex-wrap gap-1.5">
+          {brand && <span className="bg-blue-50 text-blue-600 text-[10px] font-bold px-2 py-0.5 rounded-lg border border-blue-100">{brand}</span>}
+          {category && <span className="bg-indigo-50 text-indigo-600 text-[10px] font-bold px-2 py-0.5 rounded-lg border border-indigo-100">{category}</span>}
+          {cpu && <span className="bg-purple-50 text-purple-600 text-[10px] font-bold px-2 py-0.5 rounded-lg border border-purple-100">{cpu}</span>}
+          {ram && <span className="bg-emerald-50 text-emerald-600 text-[10px] font-bold px-2 py-0.5 rounded-lg border border-emerald-100">{ram}</span>}
+          {storage && <span className="bg-amber-50 text-amber-600 text-[10px] font-bold px-2 py-0.5 rounded-lg border border-amber-100">{storage}</span>}
         </div>
       )}
 
-      {/* Error */}
+      {/* Error Info Box */}
       {error && (
-        <div style={{
-          background: 'rgba(239, 68, 68, 0.1)',
-          border: '1px solid rgba(239, 68, 68, 0.3)',
-          borderRadius: '8px',
-          padding: '10px 12px',
-          marginBottom: '12px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px'
-        }}>
-          <AlertCircle size={16} color="#f87171" />
-          <span style={{ color: '#f87171', fontSize: '13px' }}>{error}</span>
+        <div className="bg-rose-50 border border-rose-100 rounded-xl p-3 mb-4 flex items-start gap-2.5">
+          <AlertCircle className="w-4 h-4 text-rose-500 flex-shrink-0 mt-0.5" />
+          <span className="text-rose-700 text-xs font-semibold leading-relaxed">{error}</span>
         </div>
       )}
 
-      {/* Suggest Button */}
+      {/* Action Button */}
       <button
         onClick={handleSuggest}
         disabled={isLoading}
-        style={{
-          width: '100%',
-          padding: '12px',
-          background: isLoading
-            ? 'rgba(139, 92, 246, 0.3)'
-            : 'linear-gradient(135deg, #7c3aed, #4f46e5)',
-          color: '#fff',
-          border: 'none',
-          borderRadius: '10px',
-          fontWeight: 700,
-          fontSize: '14px',
-          cursor: isLoading ? 'not-allowed' : 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '8px',
-          transition: 'all 0.2s',
-          boxShadow: isLoading ? 'none' : '0 4px 15px rgba(124, 58, 237, 0.4)'
-        }}
+        className={`w-full py-3 px-4 text-white border-none rounded-xl font-bold text-sm flex items-center justify-center gap-2 cursor-pointer shadow-sm shadow-blue-500/10 hover:shadow-md hover:shadow-blue-500/15 transition-all duration-200 ${
+          isLoading
+            ? 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
+            : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 active:scale-[0.99]'
+        }`}
       >
         {isLoading ? (
           <>
-            <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} />
-            Đang phân tích thị trường...
+            <Loader2 className="w-4 h-4 animate-spin" />
+            <span>Đang phân tích dữ liệu thị trường...</span>
           </>
         ) : (
           <>
-            <Sparkles size={16} />
-            Gợi ý giá AI
+            <Sparkles className="w-4 h-4" />
+            <span>Gợi ý giá AI</span>
           </>
         )}
       </button>
 
-      {/* Result */}
+      {/* Result presentation */}
       {result && !result.error && result.suggested_price && (
-        <div style={{ marginTop: '16px' }}>
-          {/* Main price card */}
-          <div style={{
-            background: 'linear-gradient(135deg, rgba(124, 58, 237, 0.2), rgba(79, 70, 229, 0.2))',
-            border: '1px solid rgba(139, 92, 246, 0.4)',
-            borderRadius: '12px',
-            padding: '16px',
-            textAlign: 'center'
-          }}>
-            <div style={{ color: 'rgba(255,255,255,0.6)', fontSize: '12px', marginBottom: '4px' }}>
-              💡 Giá gợi ý
+        <div className="mt-4 space-y-3">
+          {/* Main suggested price badge */}
+          <div className="bg-gradient-to-br from-blue-50/70 via-indigo-50/30 to-purple-50/40 border border-blue-100/70 rounded-xl p-4 text-center shadow-3xs">
+            <div className="text-slate-500 text-[10px] font-bold uppercase tracking-wider mb-1">
+              💡 Mức giá đề xuất tốt nhất
             </div>
-            <div style={{
-              color: '#a78bfa',
-              fontSize: '28px',
-              fontWeight: 800,
-              letterSpacing: '-0.5px'
-            }}>
+            <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 bg-clip-text text-transparent text-3xl font-extrabold tracking-tight">
               {formatVND(result.suggested_price)}
             </div>
-            <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', marginTop: '4px' }}>
-              Khoảng: {formatVND(result.price_min)} – {formatVND(result.price_max)}
+            <div className="text-slate-500 text-xs font-semibold mt-1">
+              Khoảng giá an toàn: <span className="text-slate-700 font-bold">{formatVND(result.price_min)}</span> – <span className="text-slate-700 font-bold">{formatVND(result.price_max)}</span>
             </div>
 
-            {/* Confidence badge */}
+            {/* Confidence details */}
             {confidenceColors && (
-              <div style={{
-                display: 'inline-block',
-                marginTop: '10px',
-                background: confidenceColors.bg,
-                color: confidenceColors.text,
-                border: `1px solid ${confidenceColors.border}`,
-                borderRadius: '20px',
-                padding: '3px 12px',
-                fontSize: '12px',
-                fontWeight: 600
-              }}>
-                Độ tin cậy: {result.confidence_vn} ({result.comparable_count} sản phẩm tham khảo)
+              <div 
+                className="mt-3.5 inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold border shadow-3xs" 
+                style={{
+                  backgroundColor: confidenceColors.bg,
+                  color: confidenceColors.text,
+                  borderColor: confidenceColors.border
+                }}
+              >
+                <span>Độ tin cậy: {result.confidence_vn}</span>
+                <span className="opacity-45 font-normal">|</span>
+                <span>{result.comparable_count} tin đăng trùng khớp</span>
               </div>
             )}
 
-            {/* Apply button */}
+            {/* Apply Button to form */}
             {onApplyPrice && (
               <button
                 onClick={() => onApplyPrice(result.suggested_price!)}
-                style={{
-                  marginTop: '12px',
-                  display: 'block',
-                  width: '100%',
-                  padding: '10px',
-                  background: 'rgba(167, 139, 250, 0.15)',
-                  color: '#a78bfa',
-                  border: '1px solid rgba(167, 139, 250, 0.4)',
-                  borderRadius: '8px',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  transition: 'all 0.2s'
-                }}
-                onMouseEnter={e => {
-                  (e.currentTarget as HTMLButtonElement).style.background = 'rgba(167, 139, 250, 0.3)';
-                }}
-                onMouseLeave={e => {
-                  (e.currentTarget as HTMLButtonElement).style.background = 'rgba(167, 139, 250, 0.15)';
-                }}
+                className="mt-4 w-full py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-lg text-xs font-bold shadow-sm hover:shadow active:scale-[0.98] transition-all cursor-pointer"
               >
-                Áp dụng giá này
+                Áp dụng mức giá này
               </button>
             )}
           </div>
 
-          {/* Market stats */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr 1fr',
-            gap: '8px',
-            marginTop: '10px'
-          }}>
+          {/* Market min/median/max stats grid */}
+          <div className="grid grid-cols-3 gap-2.5">
             {[
-              { label: 'Thấp nhất', value: result.market_min },
-              { label: 'Trung vị', value: result.market_median },
-              { label: 'Cao nhất', value: result.market_max },
-            ].map(({ label, value }) => (
-              <div key={label} style={{
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.08)',
-                borderRadius: '8px',
-                padding: '10px 8px',
-                textAlign: 'center'
-              }}>
-                <div style={{ color: 'rgba(255,255,255,0.4)', fontSize: '10px', marginBottom: '4px' }}>
+              { label: 'Thấp nhất', value: result.market_min, styleClass: 'text-rose-600 bg-rose-50/50 border-rose-100/70' },
+              { label: 'Trung vị', value: result.market_median, styleClass: 'text-blue-600 bg-blue-50/50 border-blue-100/70' },
+              { label: 'Cao nhất', value: result.market_max, styleClass: 'text-emerald-600 bg-emerald-50/50 border-emerald-100/70' },
+            ].map(({ label, value, styleClass }) => (
+              <div key={label} className={`border rounded-xl p-2.5 text-center flex flex-col justify-center shadow-3xs ${styleClass}`}>
+                <div className="text-[9px] font-bold opacity-80 uppercase tracking-wide mb-0.5">
                   {label}
                 </div>
-                <div style={{ color: '#e2e8f0', fontSize: '12px', fontWeight: 600 }}>
-                  {value ? `${(value / 1e6).toFixed(1)}tr` : '—'}
+                <div className="text-[13px] font-extrabold">
+                  {value ? `${(value / 1e6).toFixed(1)} tr` : '—'}
                 </div>
               </div>
             ))}
           </div>
 
-          {/* Reasoning toggle */}
+          {/* Analysis expander toggle */}
           <button
             onClick={() => setIsExpanded(!isExpanded)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              marginTop: '10px',
-              background: 'none',
-              border: 'none',
-              color: 'rgba(167, 139, 250, 0.8)',
-              fontSize: '12px',
-              cursor: 'pointer',
-              padding: '4px 0'
-            }}
+            className="flex items-center gap-1 bg-transparent border-none text-indigo-600 hover:text-indigo-700 text-xs font-bold cursor-pointer transition-colors pt-1"
           >
-            <TrendingUp size={13} />
-            {isExpanded ? 'Ẩn' : 'Xem'} phân tích chi tiết
-            {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+            <TrendingUp className="w-3.5 h-3.5" />
+            <span>{isExpanded ? 'Ẩn' : 'Xem'} phân tích chi tiết từ AI</span>
+            {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
 
+          {/* Reasoning layout */}
           {isExpanded && result.reasoning && (
-            <div style={{
-              marginTop: '8px',
-              background: 'rgba(255,255,255,0.03)',
-              border: '1px solid rgba(255,255,255,0.07)',
-              borderRadius: '8px',
-              padding: '12px',
-            }}>
-              <p style={{ color: 'rgba(255,255,255,0.65)', fontSize: '12px', lineHeight: '1.6', margin: 0 }}>
-                📊 {result.reasoning}
+            <div className="bg-white border border-slate-100 rounded-xl p-3.5 text-xs text-slate-600 leading-relaxed shadow-3xs border-l-4 border-l-indigo-500 animate-in fade-in slide-in-from-top-1">
+              <p className="font-bold text-slate-800 mb-1">
+                📊 Logic định giá:
               </p>
-              <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '11px', marginTop: '8px', marginBottom: 0 }}>
-                Hệ số tình trạng: <strong style={{ color: '#a78bfa' }}>{((result.condition_factor ?? 0) * 100).toFixed(0)}%</strong>
-                &nbsp;|&nbsp;{result.condition_description}
-              </p>
+              <p className="m-0 text-slate-600">{result.reasoning}</p>
+              
+              <div className="mt-3 pt-2.5 border-t border-slate-50 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400 font-medium">
+                <span>Hệ số khấu hao:</span>
+                <strong className="text-indigo-600 font-extrabold">{((result.condition_factor ?? 0) * 100).toFixed(0)}%</strong>
+                <span>•</span>
+                <span>{result.condition_description}</span>
+              </div>
             </div>
           )}
         </div>
       )}
 
-      {/* Error from AI */}
+      {/* Backend missing data error */}
       {result?.error && (
-        <div style={{
-          marginTop: '12px',
-          background: 'rgba(234, 179, 8, 0.1)',
-          border: '1px solid rgba(234, 179, 8, 0.3)',
-          borderRadius: '8px',
-          padding: '10px 12px',
-          display: 'flex',
-          alignItems: 'flex-start',
-          gap: '8px'
-        }}>
-          <AlertCircle size={16} color="#facc15" style={{ marginTop: '1px', flexShrink: 0 }} />
+        <div className="mt-3.5 bg-amber-50/80 border border-amber-100/70 rounded-xl p-3 flex items-start gap-2.5">
+          <AlertCircle className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5 animate-pulse" />
           <div>
-            <p style={{ color: '#facc15', fontSize: '13px', margin: 0, fontWeight: 600 }}>
-              Chưa đủ dữ liệu
-            </p>
-            <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', margin: '4px 0 0 0' }}>
-              {result.error}. Hãy thử chọn hãng/danh mục phổ biến hơn hoặc thêm sản phẩm vào hệ thống trước.
+            <p className="text-amber-800 text-xs font-bold">Chưa đủ dữ liệu</p>
+            <p className="text-slate-500 text-[11px] leading-relaxed mt-0.5">
+              {result.error}. Vui lòng thử chọn các hãng hoặc dòng máy phổ biến hơn để AI hoạt động tốt nhất.
             </p>
           </div>
         </div>
       )}
 
       <style>{`
-        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
         #condition-slider::-webkit-slider-thumb {
           appearance: none;
-          width: 18px;
-          height: 18px;
+          width: 16px;
+          height: 16px;
           border-radius: 50%;
-          background: #7c3aed;
-          border: 2px solid #fff;
+          background: #2563eb;
+          border: 2.5px solid #fff;
           cursor: pointer;
-          box-shadow: 0 0 8px rgba(124, 58, 237, 0.6);
+          box-shadow: 0 2px 6px rgba(37, 99, 235, 0.4);
+          transition: transform 0.15s;
+        }
+        #condition-slider::-webkit-slider-thumb:hover {
+          transform: scale(1.2);
         }
       `}</style>
     </div>
   );
 }
-
-const tagStyle: React.CSSProperties = {
-  background: 'rgba(139, 92, 246, 0.2)',
-  color: '#c4b5fd',
-  padding: '2px 8px',
-  borderRadius: '12px',
-  fontSize: '11px',
-  border: '1px solid rgba(139, 92, 246, 0.3)'
-};
