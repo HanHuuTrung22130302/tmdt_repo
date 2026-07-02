@@ -5,6 +5,14 @@ import { Listing, User, Order } from '../../types';
 import { CONDITIONS } from '../../utils/constants';
 import { useNavigate } from 'react-router-dom';
 import AdminOrdersTab from '../components/admin/AdminOrdersTab';
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '../components/ui/pagination';
 
 export default function AdminPage() {
   const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'all_listings' | 'pending' | 'reported' | 'vouchers' | 'wallet' | 'orders'>('dashboard');
@@ -18,6 +26,24 @@ export default function AdminPage() {
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
+
+  // Page and Pagination states (20 items per page limit)
+  const [usersPage, setUsersPage] = useState(0);
+  const [usersTotalPages, setUsersTotalPages] = useState(0);
+
+  const [allListingsPage, setAllListingsPage] = useState(0);
+  const [allListingsTotalPages, setAllListingsTotalPages] = useState(0);
+
+  const [pendingPage, setPendingPage] = useState(0);
+  const [pendingTotalPages, setPendingTotalPages] = useState(0);
+
+  const [reportedPage, setReportedPage] = useState(0);
+  const [reportedTotalPages, setReportedTotalPages] = useState(0);
+
+  const [ordersPage, setOrdersPage] = useState(0);
+  const [ordersTotalPages, setOrdersTotalPages] = useState(0);
+  const [ordersTotalElements, setOrdersTotalElements] = useState(0);
+  const [orderStatusFilter, setOrderStatusFilter] = useState('ALL');
 
   // Voucher Modal State
   const [showVoucherModal, setShowVoucherModal] = useState(false);
@@ -46,7 +72,7 @@ export default function AdminPage() {
 
   useEffect(() => {
     fetchData();
-  }, [activeTab]);
+  }, [activeTab, usersPage, allListingsPage, pendingPage, reportedPage, ordersPage, orderStatusFilter]);
 
   const fetchData = async () => {
     setLoading(true);
@@ -55,17 +81,21 @@ export default function AdminPage() {
         const data = await adminService.getStats();
         setStats(data);
       } else if (activeTab === 'users') {
-        const data = await adminService.getUsers(0, 50);
+        const data = await adminService.getUsers(usersPage, 20);
         setUsers(data.content || []);
+        setUsersTotalPages(data.totalPages || 0);
       } else if (activeTab === 'all_listings') {
-        const data = await adminService.getAllListings(0, 50);
+        const data = await adminService.getAllListings(allListingsPage, 20);
         setAllListings(data.content || []);
+        setAllListingsTotalPages(data.totalPages || 0);
       } else if (activeTab === 'pending') {
-        const data = await adminService.getPendingListings();
-        setPendingListings(data);
+        const data = await adminService.getPendingListings(pendingPage, 20);
+        setPendingListings(data.content || []);
+        setPendingTotalPages(data.totalPages || 0);
       } else if (activeTab === 'reported') {
-        const data = await adminService.getPendingReports();
-        setPendingReports(data);
+        const data = await adminService.getPendingReports(reportedPage, 20);
+        setPendingReports(data.content || []);
+        setReportedTotalPages(data.totalPages || 0);
       } else if (activeTab === 'vouchers') {
         const data = await adminService.getVouchers();
         setVouchers(data);
@@ -73,8 +103,10 @@ export default function AdminPage() {
         const data = await adminService.getPendingWalletTransactions();
         setPendingWalletTxs(data);
       } else if (activeTab === 'orders') {
-        const data = await adminService.getOrders();
-        setOrders(data || []);
+        const data = await adminService.getOrders(ordersPage, 20, orderStatusFilter);
+        setOrders(data.content || []);
+        setOrdersTotalPages(data.totalPages || 0);
+        setOrdersTotalElements(data.totalElements || 0);
       }
     } catch (error) {
       console.error('Error fetching data:', error);
@@ -82,6 +114,47 @@ export default function AdminPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const renderPagination = (currentPage: number, totalPages: number, onPageChange: (p: number) => void) => {
+    if (totalPages < 1) return null;
+    
+    const pages = [];
+    const delta = 2;
+    const left = Math.max(0, currentPage - delta);
+    const right = Math.min(totalPages - 1, currentPage + delta);
+    for (let i = left; i <= right; i++) {
+      pages.push(i);
+    }
+    
+    return (
+      <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-center bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+        <Pagination>
+          <PaginationPrevious
+            onClick={() => currentPage > 0 && onPageChange(currentPage - 1)}
+            className={`disabled:opacity-50 ${currentPage === 0 ? 'pointer-events-none opacity-50' : ''}`}
+            aria-disabled={currentPage === 0}
+          />
+          <PaginationContent>
+            {pages.map((p) => (
+              <PaginationItem key={p}>
+                <PaginationLink
+                  onClick={() => onPageChange(p)}
+                  isActive={p === currentPage}
+                >
+                  {p + 1}
+                </PaginationLink>
+              </PaginationItem>
+            ))}
+          </PaginationContent>
+          <PaginationNext
+            onClick={() => currentPage < totalPages - 1 && onPageChange(currentPage + 1)}
+            className={`disabled:opacity-50 ${currentPage === totalPages - 1 ? 'pointer-events-none opacity-50' : ''}`}
+            aria-disabled={currentPage === totalPages - 1}
+          />
+        </Pagination>
+      </div>
+    );
   };
 
   const handleApprove = async (listingId: string | number) => {
@@ -232,6 +305,16 @@ export default function AdminPage() {
     }
   };
 
+  const switchTab = (tab: typeof activeTab) => {
+    setActiveTab(tab);
+    setUsersPage(0);
+    setAllListingsPage(0);
+    setPendingPage(0);
+    setReportedPage(0);
+    setOrdersPage(0);
+    setOrderStatusFilter('ALL');
+  };
+
   return (
     <div className="h-screen bg-gray-50 flex overflow-hidden">
       {/* Sidebar - Sử dụng gradient Xanh - Tím từ trang Profile */}
@@ -243,7 +326,7 @@ export default function AdminPage() {
 
         <nav className="flex-1 p-4 space-y-2">
           <button
-            onClick={() => setActiveTab('dashboard')}
+            onClick={() => switchTab('dashboard')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
               activeTab === 'dashboard' ? 'bg-white/20 font-semibold shadow-inner' : 'hover:bg-white/10 text-blue-100'
             }`}
@@ -253,7 +336,7 @@ export default function AdminPage() {
           </button>
           
           <button
-            onClick={() => setActiveTab('users')}
+            onClick={() => switchTab('users')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
               activeTab === 'users' ? 'bg-white/20 font-semibold shadow-inner' : 'hover:bg-white/10 text-blue-100'
             }`}
@@ -263,7 +346,7 @@ export default function AdminPage() {
           </button>
 
           <button
-            onClick={() => setActiveTab('all_listings')}
+            onClick={() => switchTab('all_listings')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
               activeTab === 'all_listings' ? 'bg-white/20 font-semibold shadow-inner' : 'hover:bg-white/10 text-blue-100'
             }`}
@@ -273,7 +356,7 @@ export default function AdminPage() {
           </button>
 
           <button
-            onClick={() => setActiveTab('pending')}
+            onClick={() => switchTab('pending')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
               activeTab === 'pending' ? 'bg-white/20 font-semibold shadow-inner' : 'hover:bg-white/10 text-blue-100'
             }`}
@@ -283,7 +366,7 @@ export default function AdminPage() {
           </button>
 
           <button
-            onClick={() => setActiveTab('wallet')}
+            onClick={() => switchTab('wallet')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
               activeTab === 'wallet' ? 'bg-white/20 font-semibold shadow-inner' : 'hover:bg-white/10 text-blue-100'
             }`}
@@ -293,7 +376,7 @@ export default function AdminPage() {
           </button>
 
           <button
-            onClick={() => setActiveTab('reported')}
+            onClick={() => switchTab('reported')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
               activeTab === 'reported' ? 'bg-white/20 font-semibold shadow-inner' : 'hover:bg-white/10 text-blue-100'
             }`}
@@ -303,7 +386,7 @@ export default function AdminPage() {
           </button>
           
           <button
-            onClick={() => setActiveTab('vouchers')}
+            onClick={() => switchTab('vouchers')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
               activeTab === 'vouchers' ? 'bg-white/20 font-semibold shadow-inner' : 'hover:bg-white/10 text-blue-100'
             }`}
@@ -313,7 +396,7 @@ export default function AdminPage() {
           </button>
 
           <button
-            onClick={() => setActiveTab('orders')}
+            onClick={() => switchTab('orders')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
               activeTab === 'orders' ? 'bg-white/20 font-semibold shadow-inner' : 'hover:bg-white/10 text-blue-100'
             }`}
@@ -447,6 +530,7 @@ export default function AdminPage() {
                       </tbody>
                     </table>
                   </div>
+                  {renderPagination(usersPage, usersTotalPages, setUsersPage)}
                 </div>
               )}
 
@@ -516,6 +600,7 @@ export default function AdminPage() {
                       </tbody>
                     </table>
                   </div>
+                  {renderPagination(allListingsPage, allListingsTotalPages, setAllListingsPage)}
                 </div>
               )}
 
@@ -542,7 +627,14 @@ export default function AdminPage() {
                             <div className="flex-1">
                               <div className="flex items-start justify-between mb-2">
                                 <div>
-                                  <h3 className="text-lg font-bold text-gray-900 mb-1">{listing.title}</h3>
+                                  <h3 className="text-lg font-bold text-gray-900 mb-1 flex items-center flex-wrap gap-2">
+                                    {listing.title}
+                                    {listing.isSuspiciousAi && (
+                                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-red-50 text-red-700 text-xs rounded-full font-semibold border border-red-200 animate-pulse">
+                                        <AlertTriangle className="w-3.5 h-3.5 text-red-600" /> AI Cảnh báo ({(listing.aiSuspicionScore ? listing.aiSuspicionScore * 100 : 0).toFixed(0)}%)
+                                      </span>
+                                    )}
+                                  </h3>
                                   <div className="flex items-center gap-2 mb-3">
                                     {conditionInfo && <span className={`px-3 py-1 ${conditionInfo.color} text-xs rounded-full font-medium`}>{conditionInfo.label}</span>}
                                     <span className="text-sm text-gray-500">{listing.brandName} • {listing.model}</span>
@@ -569,56 +661,60 @@ export default function AdminPage() {
                       );
                     })
                   )}
+                  {renderPagination(pendingPage, pendingTotalPages, setPendingPage)}
                 </div>
               )}
 
               {/* REPORTED VIEW */}
               {activeTab === 'reported' && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {pendingReports.length === 0 ? (
-                    <div className="col-span-full bg-white rounded-2xl p-12 text-center shadow-sm border border-gray-100">
-                      <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <span className="text-4xl">🎉</span>
+                <div className="space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {pendingReports.length === 0 ? (
+                      <div className="col-span-full bg-white rounded-2xl p-12 text-center shadow-sm border border-gray-100">
+                        <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                          <span className="text-4xl">🎉</span>
+                        </div>
+                        <h3 className="text-xl font-bold text-gray-900 mb-2">Hệ thống an toàn!</h3>
+                        <p className="text-gray-500">Không có báo cáo nào đang chờ xử lý.</p>
                       </div>
-                      <h3 className="text-xl font-bold text-gray-900 mb-2">Hệ thống an toàn!</h3>
-                      <p className="text-gray-500">Không có báo cáo nào đang chờ xử lý.</p>
-                    </div>
-                  ) : (
-                    pendingReports.map(report => (
-                      <div key={report.id} className="bg-white border border-red-100 rounded-2xl p-6 shadow-sm relative overflow-hidden">
-                        <div className="absolute top-0 left-0 w-1 h-full bg-red-500"></div>
-                        <div className="flex items-start gap-4 mb-4">
-                          <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center flex-shrink-0">
-                            <Flag className="w-5 h-5 text-red-600" />
+                    ) : (
+                      pendingReports.map(report => (
+                        <div key={report.id} className="bg-white border border-red-100 rounded-2xl p-6 shadow-sm relative overflow-hidden">
+                          <div className="absolute top-0 left-0 w-1 h-full bg-red-500"></div>
+                          <div className="flex items-start gap-4 mb-4">
+                            <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center flex-shrink-0">
+                              <Flag className="w-5 h-5 text-red-600" />
+                            </div>
+                            <div>
+                              <h3 className="font-bold text-gray-900 leading-tight">Tin: {report.listingTitle}</h3>
+                              <p className="text-sm text-gray-500 mt-1">Người báo cáo: <span className="font-medium text-gray-700">{report.reporterName}</span> • {new Date(report.createdAt).toLocaleDateString('vi-VN')}</p>
+                            </div>
                           </div>
-                          <div>
-                            <h3 className="font-bold text-gray-900 leading-tight">Tin: {report.listingTitle}</h3>
-                            <p className="text-sm text-gray-500 mt-1">Người báo cáo: <span className="font-medium text-gray-700">{report.reporterName}</span> • {new Date(report.createdAt).toLocaleDateString('vi-VN')}</p>
+                          
+                          <div className="bg-red-50 rounded-xl p-4 mb-6 border border-red-100">
+                            <p className="text-sm font-semibold text-red-800 mb-1">Lý do: {report.reason}</p>
+                            {report.description && <p className="text-sm text-red-600/80 mt-2 italic">"{report.description}"</p>}
                           </div>
-                        </div>
-                        
-                        <div className="bg-red-50 rounded-xl p-4 mb-6 border border-red-100">
-                          <p className="text-sm font-semibold text-red-800 mb-1">Lý do: {report.reason}</p>
-                          {report.description && <p className="text-sm text-red-600/80 mt-2 italic">"{report.description}"</p>}
-                        </div>
 
-                        <div className="flex flex-wrap gap-2">
-                          <button onClick={() => handleResolveReport(report.id)} className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm font-medium">
-                            <Trash2 className="w-4 h-4" /> Gỡ tin
-                          </button>
-                          <button onClick={() => handleWarnUser(report.id)} className="flex items-center gap-2 px-4 py-2 bg-orange-500 text-white rounded-lg hover:bg-orange-600 transition-colors text-sm font-medium">
-                            <AlertTriangle className="w-4 h-4" /> Cảnh cáo
-                          </button>
-                          <button onClick={() => handleDismissReport(report.id)} className="flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors text-sm font-medium">
-                            Bỏ qua sai phạm
-                          </button>
-                          <button onClick={() => openListingDetail(report.listingId)} disabled={loadingListing} className="flex items-center gap-2 px-4 py-2 border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium ml-auto">
-                            <Eye className="w-4 h-4" /> Xem tin
-                          </button>
+                          <div className="flex flex-wrap gap-2">
+                            <button onClick={() => handleResolveReport(report.id)} className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm font-medium">
+                              <Trash2 className="w-4 h-4" /> Gỡ tin
+                            </button>
+                            <button onClick={() => handleWarnUser(report.id)} className="flex items-center gap-2 px-4 py-2 bg-orange-500 text-white rounded-lg hover:bg-orange-600 transition-colors text-sm font-medium">
+                              <AlertTriangle className="w-4 h-4" /> Cảnh cáo
+                            </button>
+                            <button onClick={() => handleDismissReport(report.id)} className="flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors text-sm font-medium">
+                              Bỏ qua sai phạm
+                            </button>
+                            <button onClick={() => openListingDetail(report.listingId)} disabled={loadingListing} className="flex items-center gap-2 px-4 py-2 border border-gray-200 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium ml-auto">
+                              <Eye className="w-4 h-4" /> Xem tin
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    ))
-                  )}
+                      ))
+                    )}
+                  </div>
+                  {renderPagination(reportedPage, reportedTotalPages, setReportedPage)}
                 </div>
               )}
 
@@ -752,7 +848,16 @@ export default function AdminPage() {
 
               {/* ORDERS VERIFICATION FLOW VIEW */}
               {activeTab === 'orders' && (
-                <AdminOrdersTab orders={orders} fetchData={fetchData} />
+                <AdminOrdersTab
+                  orders={orders}
+                  ordersPage={ordersPage}
+                  setOrdersPage={setOrdersPage}
+                  totalPages={ordersTotalPages}
+                  totalElements={ordersTotalElements}
+                  orderStatusFilter={orderStatusFilter}
+                  setOrderStatusFilter={setOrderStatusFilter}
+                  fetchData={fetchData}
+                />
               )}
             </div>
           )}
@@ -791,6 +896,33 @@ export default function AdminPage() {
                 <div>
                   <h3 className="text-3xl font-bold text-gray-900 mb-3">{selectedListing.title}</h3>
                   <div className="text-4xl font-bold text-red-600 mb-8">{selectedListing.price.toLocaleString('vi-VN')} ₫</div>
+
+                  {/* AI Analysis Report Panel */}
+                  {selectedListing.isSuspiciousAi && (
+                    <div className="bg-red-50 border border-red-200 rounded-2xl p-5 mb-8">
+                      <div className="flex items-center gap-2 text-red-800 font-bold text-lg mb-3">
+                        <AlertTriangle className="w-5 h-5 text-red-600 animate-bounce" />
+                        AI Đánh Giá Độ Nghi Vấn ({(selectedListing.aiSuspicionScore ? selectedListing.aiSuspicionScore * 100 : 0).toFixed(0)}%)
+                      </div>
+                      
+                      {/* Progress bar */}
+                      <div className="w-full bg-red-100 rounded-full h-3 mb-4 overflow-hidden">
+                        <div 
+                          className="bg-red-600 h-full rounded-full transition-all duration-500" 
+                          style={{ width: `${(selectedListing.aiSuspicionScore || 0) * 100}%` }}
+                        ></div>
+                      </div>
+
+                      <div className="text-sm text-red-700">
+                        <div className="font-semibold mb-2">Các yếu tố phát hiện đáng ngờ:</div>
+                        <ul className="list-disc pl-5 space-y-1.5">
+                          {selectedListing.aiAnalysisReasons?.split(', ').map((reason, index) => (
+                            <li key={index} className="leading-relaxed">{reason}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="bg-gray-50 rounded-2xl p-6 mb-8 border border-gray-100">
                     <div className="grid grid-cols-2 gap-y-4 text-sm">

@@ -58,6 +58,7 @@ function PaginationLink({
           variant: isActive ? "outline" : "ghost",
           size,
         }),
+        "cursor-pointer select-none",
         className,
       )}
       {...props}

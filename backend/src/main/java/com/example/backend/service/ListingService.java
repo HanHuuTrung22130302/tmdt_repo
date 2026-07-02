@@ -36,7 +36,7 @@ public class ListingService {
     private final CloudinaryService cloudinaryService;
     private final NotificationRepository notificationRepository;
     private final OllamaService ollamaService;
-
+    private final AiService aiService;
 
     @Transactional
     public ListingResponse createListing(ListingCreateRequest request) throws IOException {
@@ -105,20 +105,25 @@ public class ListingService {
         }
 
         Listing savedListing = listingRepository.save(listing);
-
+      
         // Generate AI Review asynchronously in background
         final Long listingId = savedListing.getId();
         java.util.concurrent.CompletableFuture.runAsync(() -> {
             try {
                 // Sleep for 1 second to ensure the main transaction commits the listing first
                 Thread.sleep(1000);
-                listingRepository.findById(listingId).ifPresent(lst -> {
+                listingRepository.findByIdWithDetails(listingId).ifPresent(lst -> {
                     try {
                         String aiReview = ollamaService.generateReview(lst);
                         lst.setAiDescription(aiReview);
                         listingRepository.save(lst);
                     } catch (Exception e) {
                         System.err.println("Lỗi gọi Ollama trong background: " + e.getMessage());
+                    }
+                    try {
+                        aiService.verifyListing(lst);
+                    } catch (Exception e) {
+                        System.err.println("Lỗi gọi verifyListing trong background: " + e.getMessage());
                     }
                 });
             } catch (Exception e) {
@@ -173,7 +178,12 @@ public class ListingService {
 
     @Transactional
     public Page<ListingResponse> getMyListings(Long userId, Pageable pageable) {
-        return listingRepository.findBySellerId(userId, pageable)
+        org.springframework.data.domain.Pageable sortedPageable = org.springframework.data.domain.PageRequest.of(
+                pageable.getPageNumber(),
+                pageable.getPageSize(),
+                org.springframework.data.domain.Sort.by("id").descending()
+        );
+        return listingRepository.findBySellerId(userId, sortedPageable)
                 .map(ListingResponse::fromEntity);
     }
 

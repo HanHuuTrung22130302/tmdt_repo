@@ -50,6 +50,9 @@ public class PaymentController {
 
     private final ListingBoostRepository listingBoostRepository;
 
+    private final com.example.backend.repository.VoucherRepository voucherRepository;
+
+    private final com.example.backend.repository.WalletTransactionRepository walletTransactionRepository;
 
     @PostMapping("/boost/create")
     public ResponseEntity<?> createBoostPayment(
@@ -434,6 +437,13 @@ public void paymentReturn(
         listingRepository.save(listing);
     }
 
+    // Restore voucher usage count
+    com.example.backend.entity.Voucher voucher = order.getVoucher();
+    if (voucher != null && voucher.getUsedCount() != null && voucher.getUsedCount() > 0) {
+        voucher.setUsedCount(voucher.getUsedCount() - 1);
+        voucherRepository.save(voucher);
+    }
+
 
     response.sendRedirect(
             "http://localhost:5173/payment-failed"
@@ -451,17 +461,9 @@ public void paymentReturn(
                         .findById(orderId)
                         .orElseThrow();
 
-        User seller =
-                order.getSeller();
-
-        seller.setBalance(
-
-                seller.getBalance()
-                        + order.getAmount()
-                        .doubleValue()
-        );
-
-        userRepository.save(seller);
+        if (order.getStatus() == OrderStatus.COMPLETED) {
+            return "Đơn hàng đã hoàn thành trước đó";
+        }
 
         order.setStatus(
                 OrderStatus.COMPLETED
@@ -479,6 +481,17 @@ public void paymentReturn(
             listingRepository.save(listing);
         }
 
-        return "Đã chuyển tiền cho seller";
+        // Create pending wallet transaction for seller payout
+        com.example.backend.entity.WalletTransaction transaction = com.example.backend.entity.WalletTransaction.builder()
+                .user(order.getSeller())
+                .amount(order.getAmount())
+                .type("+")
+                .description("Quyết toán đơn hàng #" + order.getId() + " (Người mua xác nhận đã nhận hàng)")
+                .status("PENDING")
+                .createdAt(LocalDateTime.now())
+                .build();
+        walletTransactionRepository.save(transaction);
+
+        return "Yêu cầu thanh toán đã được gửi tới Quản trị viên duyệt";
     }
 }

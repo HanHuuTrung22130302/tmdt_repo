@@ -105,15 +105,62 @@ public ChatRoom createOrGetRoom(
 
     return chatRoomRepository.save(room);
 }
-@GetMapping("/rooms/{userId}")
-public List<ChatRoom> getUserRooms(
-        @PathVariable Long userId
-) {
+    @GetMapping("/rooms/{userId}")
+    public List<java.util.Map<String, Object>> getUserRooms(
+            @PathVariable Long userId
+    ) {
+        List<ChatRoom> rooms = chatRoomRepository.findByBuyerIdOrSellerId(userId, userId);
+        List<java.util.Map<String, Object>> result = new java.util.ArrayList<>();
+        
+        for (ChatRoom room : rooms) {
+            java.util.Map<String, Object> map = new java.util.HashMap<>();
+            map.put("id", room.getId());
+            map.put("buyer", room.getBuyer());
+            map.put("seller", room.getSeller());
+            map.put("listing", room.getListing());
+            map.put("createdAt", room.getCreatedAt());
+            
+            // Calculate unread messages in this room for this user
+            long unread = chatMessageRepository.countByRoomIdAndSenderIdNotAndIsRead(room.getId(), userId, false);
+            map.put("unreadCount", unread);
+            
+            // Get last message in this room
+            List<ChatMessage> msgs = chatMessageRepository.findByRoomIdOrderByCreatedAtAsc(room.getId());
+            if (!msgs.isEmpty()) {
+                ChatMessage last = msgs.get(msgs.size() - 1);
+                map.put("lastMessage", last.getContent());
+                map.put("lastMessageTime", last.getCreatedAt());
+            } else {
+                map.put("lastMessage", "Chưa có tin nhắn");
+                map.put("lastMessageTime", room.getCreatedAt());
+            }
+            
+            result.add(map);
+        }
+        return result;
+    }
 
-    return chatRoomRepository
-            .findByBuyerIdOrSellerId(
-                    userId,
-                    userId
-            );
-}
+    @PostMapping("/{roomId}/read")
+    public void markRoomAsRead(
+            @PathVariable Long roomId,
+            @RequestParam Long userId
+    ) {
+        List<ChatMessage> unreadMessages = chatMessageRepository.findByRoomIdAndSenderIdNotAndIsRead(roomId, userId, false);
+        for (ChatMessage msg : unreadMessages) {
+            msg.setIsRead(true);
+        }
+        chatMessageRepository.saveAll(unreadMessages);
+    }
+
+    @GetMapping("/unread-count/{userId}")
+    public long getUnreadCount(
+            @PathVariable Long userId
+    ) {
+        List<ChatRoom> rooms = chatRoomRepository.findByBuyerIdOrSellerId(userId, userId);
+        long count = 0;
+        for (ChatRoom room : rooms) {
+            count += chatMessageRepository.countByRoomIdAndSenderIdNotAndIsRead(room.getId(), userId, false);
+        }
+        return count;
+    }
 }

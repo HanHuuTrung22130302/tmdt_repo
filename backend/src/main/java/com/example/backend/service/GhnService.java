@@ -469,6 +469,68 @@ public class GhnService {
             return "{\"code\":500,\"message\":\"" + e.getMessage() + "\"}";
         }
     }
+
+    public String createReturnShippingOrderToSeller(Order order, com.example.backend.enums.AppHub hub) {
+        if (!isConfigured()) {
+            return "{\"code\":200,\"message\":\"Success\",\"data\":{\"order_code\":\"GHNRET" + order.getId() + "99\"}}";
+        }
+        try {
+            int fromDistrictId = hub.getDistrictId();
+            String fromWardCode = hub.getWardCode();
+
+            com.example.backend.entity.User seller = order.getSeller();
+            String toName = (seller != null && seller.getFullName() != null) ? seller.getFullName() : "Seller";
+            String toPhone = (seller != null && seller.getPhone() != null) ? seller.getPhone() : "0901234567";
+            String toAddress = (order.getListing() != null && order.getListing().getLocation() != null) ? order.getListing().getLocation() : "Seller Address";
+
+            int toDistrictId = 1454;
+            String toWardCode = "20101";
+            if (order.getListing() != null) {
+                int[] sellerLoc = resolveSellerLocation(order.getListing().getId());
+                toDistrictId = sellerLoc[0];
+                toWardCode = String.valueOf(sellerLoc[1]);
+            }
+
+            String jsonBody = "{" +
+                    "\"payment_type_id\":2," +
+                    "\"note\":\"Hoan tra hang ve cho Nguoi ban - Leg 3\"," +
+                    "\"required_note\":\"KHONGCHOXEMHANG\"," +
+                    "\"from_district_id\":" + fromDistrictId + "," +
+                    "\"from_ward_code\":\"" + fromWardCode + "\"," +
+                    "\"to_name\":\"" + toName.replace("\"", "\\\"") + "\"," +
+                    "\"to_phone\":\"" + toPhone + "\"," +
+                    "\"to_address\":\"" + toAddress.replace("\"", "\\\"") + "\"," +
+                    "\"to_district_id\":" + toDistrictId + "," +
+                    "\"to_ward_code\":\"" + toWardCode + "\"," +
+                    "\"cod_amount\":0," +
+                    "\"weight\":1500," +
+                    "\"length\":35," +
+                    "\"width\":25," +
+                    "\"height\":10," +
+                    "\"service_type_id\":2," +
+                    "\"items\":[" +
+                    "{" +
+                    "\"name\":\"" + order.getListing().getTitle().replace("\"", "\\\"") + "\"," +
+                    "\"code\":\"LAPTOP" + order.getListing().getId() + "\"," +
+                    "\"quantity\":1," +
+                    "\"price\":" + order.getListing().getPrice().intValue() +
+                    "}" +
+                    "]" +
+                    "}";
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl + "/v2/shipping-order/create"))
+                    .header("Token", token)
+                    .header("ShopId", shopId)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            return response.body();
+        } catch (Exception e) {
+            return "{\"code\":500,\"message\":\"" + e.getMessage() + "\"}";
+        }
+    }
 }
 
 

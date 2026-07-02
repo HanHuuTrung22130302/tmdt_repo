@@ -171,7 +171,108 @@ public class AiService {
         return fallback;
     }
 
+    /**
+     * Gửi tin đăng sang Flask AI service để kiểm tra lừa đảo/spam.
+     */
+    @org.springframework.transaction.annotation.Transactional
+    public void verifyListing(Listing detachedListing) {
+        if (detachedListing == null || detachedListing.getId() == null) return;
+
+        Listing listing = listingRepository.findById(detachedListing.getId())
+                .orElse(detachedListing);
+
+        List<Listing> comparables = listingRepository.findAll().stream()
+                .filter(l -> l.getStatus() == ListingStatus.APPROVED)
+                .filter(l -> !l.getId().equals(listing.getId())) // bỏ qua chính nó
+                .filter(l -> {
+                    boolean brandMatch = listing.getBrand() != null
+                            && l.getBrand() != null
+                            && listing.getBrand().getId().equals(l.getBrand().getId());
+                    boolean categoryMatch = listing.getCategory() != null
+                            && l.getCategory() != null
+                            && listing.getCategory().getId().equals(l.getCategory().getId());
+                    return brandMatch || categoryMatch;
+                })
+                .collect(Collectors.toList());
+
+        List<Double> comparablePrices = comparables.stream()
+                .filter(l -> l.getPrice() != null)
+                .map(l -> l.getPrice().doubleValue())
+                .collect(Collectors.toList());
+
+        List<String> imageUrls = listing.getImages().stream()
+                .map(com.example.backend.entity.ListingImage::getImageUrl)
+                .collect(Collectors.toList());
+
+        VerifyListingRequest pythonReq = new VerifyListingRequest(
+                listing.getTitle(),
+                listing.getDescription() != null ? listing.getDescription() : "",
+                listing.getPrice() != null ? listing.getPrice().doubleValue() : 0.0,
+                listing.getBrand() != null ? listing.getBrand().getName() : "",
+                listing.getCategory() != null ? listing.getCategory().getName() : "",
+                comparablePrices,
+                imageUrls
+        );
+
+        try {
+            VerifyListingResponse response = restTemplate.postForObject(
+                    aiServiceUrl + "/api/verify-listing",
+                    pythonReq,
+                    VerifyListingResponse.class
+            );
+
+            if (response != null) {
+                listing.setIsSuspiciousAi(response.isSuspicious());
+                listing.setAiSuspicionScore(response.getSuspicionScore());
+                
+                if (response.getReasons() != null && !response.getReasons().isEmpty()) {
+                    listing.setAiAnalysisReasons(String.join(", ", response.getReasons()));
+                } else {
+                    listing.setAiAnalysisReasons(null);
+                }
+                
+                listingRepository.save(listing);
+            }
+        } catch (Exception e) {
+            System.err.println("Error calling AI verify-listing: " + e.getMessage());
+            // Fallback an toàn
+            listing.setIsSuspiciousAi(false);
+            listing.setAiSuspicionScore(0.0);
+            listing.setAiAnalysisReasons(null);
+            listingRepository.save(listing);
+        }
+    }
+
     // DTOs for AI Service communication
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class VerifyListingRequest {
+        private String title;
+        private String description;
+        private double price;
+        private String brand;
+        private String category;
+
+        @com.fasterxml.jackson.annotation.JsonProperty("comparable_prices")
+        private List<Double> comparable_prices;
+
+        @com.fasterxml.jackson.annotation.JsonProperty("image_urls")
+        private List<String> image_urls;
+    }
+
+    @Data
+    @NoArgsConstructor
+    public static class VerifyListingResponse {
+        @com.fasterxml.jackson.annotation.JsonProperty("is_suspicious")
+        private boolean isSuspicious;
+
+        @com.fasterxml.jackson.annotation.JsonProperty("suspicion_score")
+        private double suspicionScore;
+
+        private List<String> reasons;
+    }
+
     @Data
     static class ProductData {
         private Long id;

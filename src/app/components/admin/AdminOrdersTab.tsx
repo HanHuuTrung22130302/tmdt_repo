@@ -2,19 +2,40 @@ import React, { useState } from 'react';
 import { Eye, X as CloseIcon } from 'lucide-react';
 import { adminService } from '../../../services/adminService';
 import { Order } from '../../../types';
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '../ui/pagination';
 
 interface AdminOrdersTabProps {
   orders: Order[];
+  ordersPage: number;
+  setOrdersPage: (page: number) => void;
+  totalPages: number;
+  totalElements: number;
+  orderStatusFilter: string;
+  setOrderStatusFilter: (status: string) => void;
   fetchData: () => void;
 }
 
-export default function AdminOrdersTab({ orders, fetchData }: AdminOrdersTabProps) {
+export default function AdminOrdersTab({
+  orders,
+  ordersPage,
+  setOrdersPage,
+  totalPages,
+  totalElements,
+  orderStatusFilter,
+  setOrderStatusFilter,
+  fetchData
+}: AdminOrdersTabProps) {
   // Order Escrow Detail & Filter & Pagination states
   const [selectedOrderForDetail, setSelectedOrderForDetail] = useState<Order | null>(null);
   const [showOrderDetailModal, setShowOrderDetailModal] = useState(false);
   const [orderDetailLoading, setOrderDetailLoading] = useState(false);
-  const [orderStatusFilter, setOrderStatusFilter] = useState<string>('ALL');
-  const [ordersPage, setOrdersPage] = useState(0);
 
   // Hub Assignment Modal State
   const [showHubModal, setShowHubModal] = useState(false);
@@ -28,6 +49,12 @@ export default function AdminOrdersTab({ orders, fetchData }: AdminOrdersTabProp
   const [selectedOrderForVerify, setSelectedOrderForVerify] = useState<Order | null>(null);
   const [verificationReport, setVerificationReport] = useState('');
   const [verifyingOrder, setVerifyingOrder] = useState(false);
+
+  // Return Verification Modal State
+  const [showReturnVerifyModal, setShowReturnVerifyModal] = useState(false);
+  const [selectedOrderForReturnVerify, setSelectedOrderForReturnVerify] = useState<Order | null>(null);
+  const [returnVerificationReport, setReturnVerificationReport] = useState('');
+  const [verifyingReturn, setVerifyingReturn] = useState(false);
 
   const handleViewOrderDetail = async (orderId: number) => {
     try {
@@ -66,13 +93,8 @@ export default function AdminOrdersTab({ orders, fetchData }: AdminOrdersTabProp
     }
   };
 
-  const filteredOrders = orders.filter(order => {
-    if (orderStatusFilter === 'ALL') return true;
-    return order.status === orderStatusFilter;
-  });
   const itemsPerPage = 20;
-  const totalPages = Math.ceil(filteredOrders.length / itemsPerPage);
-  const paginatedOrders = filteredOrders.slice(ordersPage * itemsPerPage, (ordersPage + 1) * itemsPerPage);
+  const paginatedOrders = orders;
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col flex-grow flex-1 min-h-0 w-full">
@@ -92,15 +114,20 @@ export default function AdminOrdersTab({ orders, fetchData }: AdminOrdersTabProp
             }}
             className="text-sm bg-white border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-700 shadow-sm font-medium"
           >
-            <option value="ALL">Tất cả đơn hàng ({orders.length})</option>
+            <option value="ALL">Tất cả đơn hàng ({totalElements})</option>
             <option value="PENDING_PAYMENT">Chờ thanh toán</option>
             <option value="PENDING_HUB_ASSIGNMENT">Chờ gán Hub</option>
             <option value="SHIPPING_TO_HUB">Người bán ➔ Hub</option>
             <option value="RECEIVED_AT_HUB">Đang kiểm duyệt tại Hub</option>
             <option value="SHIPPING">Hub ➔ Người mua</option>
+            <option value="DELIVERED_TO_BUYER">Giao thành công (Chờ duyệt)</option>
             <option value="COMPLETED">Thành công</option>
             <option value="CANCELLED">Đã hủy</option>
             <option value="REJECTED_AT_HUB">Từ chối (Trả seller)</option>
+            <option value="RETURNING_TO_HUB">Đang hoàn về Hub</option>
+            <option value="RETURNED_TO_HUB">Hàng hoàn đã tới Hub</option>
+            <option value="RETURNING_TO_SELLER">Đang hoàn về Seller</option>
+            <option value="RETURNED_TO_SELLER">Đã hoàn trả Seller</option>
           </select>
         </div>
       </div>
@@ -147,8 +174,13 @@ export default function AdminOrdersTab({ orders, fetchData }: AdminOrdersTabProp
                     order.status === 'SHIPPING_TO_HUB' ? 'bg-indigo-100 text-indigo-700' :
                     order.status === 'RECEIVED_AT_HUB' ? 'bg-purple-100 text-purple-700 font-semibold' :
                     order.status === 'SHIPPING' ? 'bg-orange-100 text-orange-700' :
+                    order.status === 'DELIVERED_TO_BUYER' ? 'bg-teal-100 text-teal-800 font-bold' :
                     order.status === 'COMPLETED' ? 'bg-green-100 text-green-700' :
                     order.status === 'REJECTED_AT_HUB' ? 'bg-red-100 text-red-700' :
+                    order.status === 'RETURNING_TO_HUB' ? 'bg-pink-100 text-pink-700' :
+                    order.status === 'RETURNED_TO_HUB' ? 'bg-rose-100 text-rose-700 font-semibold' :
+                    order.status === 'RETURNING_TO_SELLER' ? 'bg-teal-100 text-teal-700' :
+                    order.status === 'RETURNED_TO_SELLER' ? 'bg-slate-200 text-slate-800' :
                     'bg-gray-100 text-gray-700'
                   }`}>
                     {order.status === 'PENDING_PAYMENT' && 'Chờ thanh toán'}
@@ -156,9 +188,14 @@ export default function AdminOrdersTab({ orders, fetchData }: AdminOrdersTabProp
                     {order.status === 'SHIPPING_TO_HUB' && 'Đang tới Hub'}
                     {order.status === 'RECEIVED_AT_HUB' && 'Chờ kiểm duyệt'}
                     {order.status === 'SHIPPING' && 'Đang giao khách'}
+                    {order.status === 'DELIVERED_TO_BUYER' && 'Giao thành công (Chờ duyệt)'}
                     {order.status === 'COMPLETED' && 'Hoàn thành'}
                     {order.status === 'REJECTED_AT_HUB' && 'Từ chối (Trả seller)'}
                     {order.status === 'CANCELLED' && 'Đã huỷ'}
+                    {order.status === 'RETURNING_TO_HUB' && 'Đang hoàn về Hub'}
+                    {order.status === 'RETURNED_TO_HUB' && 'Chờ kiểm hàng hoàn'}
+                    {order.status === 'RETURNING_TO_SELLER' && 'Đang trả Seller'}
+                    {order.status === 'RETURNED_TO_SELLER' && 'Đã trả Seller'}
                   </span>
                 </td>
                 <td className="p-4 text-xs text-gray-600">
@@ -241,11 +278,47 @@ export default function AdminOrdersTab({ orders, fetchData }: AdminOrdersTabProp
                     {order.status === 'SHIPPING' && (
                       <span className="text-gray-400 text-[10px]">Chờ GHN cập nhật...</span>
                     )}
+
+                    {order.status === 'RETURNING_TO_HUB' && (
+                      <button
+                        onClick={async () => {
+                          if (window.confirm('Xác nhận Hub đã nhận lại laptop hoàn trả của đơn hàng này?')) {
+                            try {
+                              await adminService.receiveReturnedHub(order.id);
+                              alert('Đã xác nhận nhận laptop hoàn tại Hub!');
+                              fetchData();
+                            } catch (e) {
+                              alert('Xác nhận thất bại!');
+                            }
+                          }
+                        }}
+                        className="w-full px-2.5 py-1 bg-pink-600 hover:bg-pink-700 text-white rounded font-medium text-xs transition-colors shadow-sm text-center"
+                      >
+                        Nhận hàng hoàn Hub
+                      </button>
+                    )}
+
+                    {order.status === 'RETURNED_TO_HUB' && (
+                      <button
+                        onClick={() => {
+                          setSelectedOrderForReturnVerify(order);
+                          setReturnVerificationReport('');
+                          setShowReturnVerifyModal(true);
+                        }}
+                        className="w-full px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded font-medium text-xs transition-colors shadow-sm text-center"
+                      >
+                        Kiểm hàng hoàn & Trả
+                      </button>
+                    )}
+
+                    {order.status === 'RETURNING_TO_SELLER' && (
+                      <span className="text-gray-400 text-[10px]">Chờ hoàn về seller...</span>
+                    )}
                   </div>
                 </td>
               </tr>
             ))}
-            {filteredOrders.length === 0 && (
+            {orders.length === 0 && (
               <tr>
                 <td colSpan={7} className="p-8 text-center text-gray-500">
                   Không có đơn hàng nào khớp với điều kiện lọc
@@ -257,30 +330,41 @@ export default function AdminOrdersTab({ orders, fetchData }: AdminOrdersTabProp
       </div>
 
       {/* Pagination Controls */}
-      {totalPages > 1 && (
-        <div className="p-4 border-t border-gray-100 bg-gray-50/50 flex justify-between items-center text-xs flex-shrink-0">
-          <span className="text-gray-500 font-medium">
-            Hiển thị {ordersPage * itemsPerPage + 1} - {Math.min((ordersPage + 1) * itemsPerPage, filteredOrders.length)} trong {filteredOrders.length} đơn hàng
-          </span>
-          <div className="flex gap-1.5 items-center">
-            <button
-              disabled={ordersPage === 0}
-              onClick={() => setOrdersPage(prev => Math.max(0, prev - 1))}
-              className="px-2.5 py-1.5 border border-gray-200 rounded-lg bg-white hover:bg-gray-50 disabled:opacity-50 text-gray-600 transition-colors font-semibold"
-            >
-              Trước
-            </button>
-            <span className="px-3 py-1.5 bg-blue-50 border border-blue-200 text-blue-600 font-bold rounded-lg text-center min-w-[70px]">
-              {ordersPage + 1} / {totalPages}
-            </span>
-            <button
-              disabled={ordersPage >= totalPages - 1}
-              onClick={() => setOrdersPage(prev => Math.min(totalPages - 1, prev + 1))}
-              className="px-2.5 py-1.5 border border-gray-200 rounded-lg bg-white hover:bg-gray-50 disabled:opacity-50 text-gray-600 transition-colors font-semibold"
-            >
-              Sau
-            </button>
-          </div>
+      {totalPages >= 1 && (
+        <div className="p-4 border-t border-gray-100 bg-gray-50/50 flex justify-center items-center text-xs flex-shrink-0">
+          <Pagination className="w-auto mx-0">
+            <PaginationPrevious
+              onClick={() => ordersPage > 0 && setOrdersPage(ordersPage - 1)}
+              className={`disabled:opacity-50 ${ordersPage === 0 ? 'pointer-events-none opacity-50' : ''}`}
+              aria-disabled={ordersPage === 0}
+            />
+            <PaginationContent>
+              {(() => {
+                const pages = [];
+                const delta = 2;
+                const left = Math.max(0, ordersPage - delta);
+                const right = Math.min(totalPages - 1, ordersPage + delta);
+                for (let i = left; i <= right; i++) {
+                  pages.push(i);
+                }
+                return pages.map(p => (
+                  <PaginationItem key={p}>
+                    <PaginationLink
+                      onClick={() => setOrdersPage(p)}
+                      isActive={p === ordersPage}
+                    >
+                      {p + 1}
+                    </PaginationLink>
+                  </PaginationItem>
+                ));
+              })()}
+            </PaginationContent>
+            <PaginationNext
+              onClick={() => ordersPage < totalPages - 1 && setOrdersPage(ordersPage + 1)}
+              className={`disabled:opacity-50 ${ordersPage === totalPages - 1 ? 'pointer-events-none opacity-50' : ''}`}
+              aria-disabled={ordersPage === totalPages - 1}
+            />
+          </Pagination>
         </div>
       )}
 
@@ -558,7 +642,7 @@ export default function AdminOrdersTab({ orders, fetchData }: AdminOrdersTabProp
                   <div className="p-4 rounded-2xl border border-gray-100 space-y-4">
                     <h4 className="font-bold text-gray-900 border-b border-gray-100 pb-2 text-sm uppercase text-purple-600">Hành trình trung chuyển Escrow</h4>
                     
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
                       {/* Hub info */}
                       <div className="p-3 bg-purple-50/50 rounded-xl border border-purple-100/50">
                         <div className="text-xs text-purple-700 font-bold uppercase">Hub trung chuyển chỉ định</div>
@@ -590,6 +674,17 @@ export default function AdminOrdersTab({ orders, fetchData }: AdminOrdersTabProp
                           <div className="text-xs text-gray-500">Phí GHN: {selectedOrderForDetail.shippingFeeToBuyer?.toLocaleString('vi-VN')} ₫</div>
                         </div>
                       </div>
+
+                      {/* Return leg info */}
+                      {selectedOrderForDetail.shippingCodeReturnToSeller && (
+                        <div className="p-3 bg-rose-50/50 rounded-xl border border-rose-100/50">
+                          <div className="text-xs text-rose-700 font-bold uppercase">Chặng Hoàn (Hub ➔ Seller)</div>
+                          <div className="text-sm text-gray-800 mt-1 space-y-1">
+                            <div>Mã vận đơn: <span className="font-bold text-rose-600">{selectedOrderForDetail.shippingCodeReturnToSeller}</span></div>
+                            <div className="text-xs text-gray-500">Phí GHN: {selectedOrderForDetail.shippingFeeReturnToSeller?.toLocaleString('vi-VN')} ₫</div>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -607,6 +702,21 @@ export default function AdminOrdersTab({ orders, fetchData }: AdminOrdersTabProp
                       </div>
                     </div>
                   )}
+
+                  {/* Row 6: Return verification audit report */}
+                  {selectedOrderForDetail.returnedAt && (
+                    <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 space-y-2">
+                      <h4 className="font-bold text-rose-900 text-sm uppercase flex items-center gap-1.5">
+                        <span>🛡️</span> Biên bản kiểm định hàng hoàn trả
+                      </h4>
+                      <div className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed bg-white p-3.5 rounded-xl border border-rose-200">
+                        {selectedOrderForDetail.returnVerificationReport}
+                      </div>
+                      <div className="text-xs text-rose-700 text-right">
+                        Thời gian kiểm định: {new Date(selectedOrderForDetail.returnedAt).toLocaleString('vi-VN')}
+                      </div>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="text-center py-12 text-gray-500">Không tìm thấy thông tin đơn hàng</div>
@@ -620,6 +730,67 @@ export default function AdminOrdersTab({ orders, fetchData }: AdminOrdersTabProp
                 className="px-6 py-2.5 bg-gray-800 text-white font-medium text-sm rounded-xl hover:bg-gray-900 transition-colors shadow-sm"
               >
                 Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Return Quality Verification Modal */}
+      {showReturnVerifyModal && selectedOrderForReturnVerify && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 border border-gray-100">
+            <h3 className="text-xl font-bold text-gray-900 mb-2 flex items-center gap-2">
+              <span>🔄</span> Kiểm định chất lượng hàng hoàn đơn #{selectedOrderForReturnVerify.id}
+            </h3>
+            <p className="text-xs text-gray-500 mb-4">Mẫu kiểm tra thiết bị hoàn trả từ phía người mua về Hub trung chuyển</p>
+
+            <div className="space-y-4 mb-6">
+              <div className="text-sm text-gray-600 bg-amber-50 text-amber-800 p-3 rounded-xl border border-amber-100 font-medium">
+                Vui lòng nhập nhật ký kiểm định tình trạng máy sau khi hoàn trả (Có hư hại gì không, ngoại hình, linh kiện...).
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">Nhật ký kiểm định hàng hoàn:</label>
+                <textarea
+                  value={returnVerificationReport}
+                  onChange={e => setReturnVerificationReport(e.target.value)}
+                  className="w-full border border-gray-300 rounded-xl p-3 text-sm focus:ring-2 focus:ring-rose-500 focus:border-rose-500 focus:outline-none transition-all shadow-sm"
+                  rows={4}
+                  placeholder="Ví dụ: Đã nhận lại laptop. Vỏ ngoài không trầy xước thêm, linh kiện bên trong nguyên vẹn. Máy hoạt động bình thường, không phát hiện hư hại..."
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setShowReturnVerifyModal(false)}
+                disabled={verifyingReturn}
+                className="px-4 py-2 text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors font-medium text-sm disabled:opacity-50"
+              >
+                Hủy
+              </button>
+              <button
+                onClick={async () => {
+                  if (!returnVerificationReport.trim()) {
+                    alert('Vui lòng nhập nhật ký kiểm định trước khi hoàn trả!');
+                    return;
+                  }
+                  setVerifyingReturn(true);
+                  try {
+                    await adminService.verifyAndReturnSeller(selectedOrderForReturnVerify.id, returnVerificationReport);
+                    alert('Xác nhận hàng hoàn ổn định! Đang chuẩn bị lên đơn giao trả về người bán.');
+                    setShowReturnVerifyModal(false);
+                    fetchData();
+                  } catch (e) {
+                    alert('Xử lý thất bại!');
+                  } finally {
+                    setVerifyingReturn(false);
+                  }
+                }}
+                disabled={verifyingReturn}
+                className="px-4 py-2 text-white bg-rose-600 rounded-lg hover:bg-rose-700 transition-colors font-medium text-sm disabled:opacity-50"
+              >
+                {verifyingReturn ? 'Đang xử lý...' : 'Xác nhận & Gửi trả'}
               </button>
             </div>
           </div>

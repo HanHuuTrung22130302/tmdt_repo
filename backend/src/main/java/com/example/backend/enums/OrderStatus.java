@@ -16,8 +16,18 @@ public enum OrderStatus {
 
     SHIPPING,
 
+    DELIVERED_TO_BUYER,
+
     COMPLETED,
 
-    CANCELLED
+    CANCELLED,
+
+    RETURNING_TO_HUB,
+
+    RETURNED_TO_HUB,
+
+    RETURNING_TO_SELLER,
+
+    RETURNED_TO_SELLER
 
 }
