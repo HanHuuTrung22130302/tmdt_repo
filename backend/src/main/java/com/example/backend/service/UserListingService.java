@@ -48,6 +48,9 @@ public class UserListingService {
     @Autowired
     private OllamaService ollamaService;
 
+    @Autowired
+    private AiService aiService;
+
 
     // ==========================================
     // CHỨC NĂNG SỬA TIN
@@ -140,6 +143,11 @@ public class UserListingService {
                         listingRepository.save(lst);
                     } catch (Exception e) {
                         System.err.println("Lỗi gọi Ollama trong background khi sửa tin: " + e.getMessage());
+                    }
+                    try {
+                        aiService.verifyListing(lst);
+                    } catch (Exception e) {
+                        System.err.println("Lỗi gọi verifyListing trong background khi sửa tin: " + e.getMessage());
                     }
                 });
             } catch (Exception e) {

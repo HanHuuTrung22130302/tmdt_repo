@@ -175,8 +175,11 @@ public class AiService {
      * Gửi tin đăng sang Flask AI service để kiểm tra lừa đảo/spam.
      */
     @org.springframework.transaction.annotation.Transactional
-    public void verifyListing(Listing listing) {
-        if (listing == null) return;
+    public void verifyListing(Listing detachedListing) {
+        if (detachedListing == null || detachedListing.getId() == null) return;
+
+        Listing listing = listingRepository.findById(detachedListing.getId())
+                .orElse(detachedListing);
 
         List<Listing> comparables = listingRepository.findAll().stream()
                 .filter(l -> l.getStatus() == ListingStatus.APPROVED)
@@ -250,7 +253,11 @@ public class AiService {
         private double price;
         private String brand;
         private String category;
+
+        @com.fasterxml.jackson.annotation.JsonProperty("comparable_prices")
         private List<Double> comparable_prices;
+
+        @com.fasterxml.jackson.annotation.JsonProperty("image_urls")
         private List<String> image_urls;
     }
 
